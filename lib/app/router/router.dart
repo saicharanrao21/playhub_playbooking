@@ -251,12 +251,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/booking/review',
         name: 'booking_review',
         builder: (context, state) {
-          final extra = state.extra as Map<String, dynamic>;
+          final extra = state.extra as Map<String, dynamic>?;
+          if (extra == null) return const BookingListScreen();
+
           return BookingReviewScreen(
-            facilityId: extra['facilityId'],
-            facilityName: extra['facilityName'],
-            startTime: DateTime.parse(extra['startTime']),
-            endTime: DateTime.parse(extra['endTime']),
+            facilityId: extra['facilityId'] ?? '',
+            facilityName: extra['facilityName'] ?? 'Facility',
+            startTime: DateTime.tryParse(extra['startTime'] ?? '') ?? DateTime.now(),
+            endTime: DateTime.tryParse(extra['endTime'] ?? '') ?? DateTime.now().add(const Duration(hours: 1)),
           );
         },
       ),
@@ -270,10 +272,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/booking/:id/reschedule',
         name: 'booking_reschedule',
         builder: (context, state) {
-          final extra = state.extra as Map<String, dynamic>;
+          final extra = state.extra as Map<String, dynamic>?;
           return RescheduleScreen(
             bookingId: state.pathParameters['id']!,
-            facilityId: extra['facilityId'],
+            facilityId: extra?['facilityId'] ?? '',
           );
         },
       ),
@@ -519,11 +521,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: 'facilities/:facilityId/pricing',
                 name: 'partner_pricing_rules',
                 builder: (context, state) {
-                  final extra = state.extra as Map<String, dynamic>;
+                  final extra = state.extra as Map<String, dynamic>?;
                   return PartnerPricingRulesScreen(
                     venueId: state.pathParameters['venueId']!,
                     facilityId: state.pathParameters['facilityId']!,
-                    facilityName: extra['facilityName'] ?? 'Facility',
+                    facilityName: extra?['facilityName'] ?? 'Facility',
                   );
                 },
                 routes: [
@@ -531,10 +533,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                     path: 'create',
                     name: 'partner_pricing_rule_create',
                     builder: (context, state) {
-                      final extra = state.extra as Map<String, dynamic>;
+                      final extra = state.extra as Map<String, dynamic>?;
                       return PartnerPricingRuleCreateScreen(
                         facilityId: state.pathParameters['facilityId']!,
-                        facilityName: extra['facilityName'] ?? 'Facility',
+                        facilityName: extra?['facilityName'] ?? 'Facility',
                       );
                     },
                   ),
