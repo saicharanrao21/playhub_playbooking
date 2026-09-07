@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Playhub Playbooking</string>
+	<string>PlayHub</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -15,9 +15,19 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>playhub_playbooking</string>
+	<string>PlayHub</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
+
+	<!-- Usage Descriptions for iOS Permissions -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>PlayHub needs location access to discover nearby sports venues and calculate distances to courts.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>PlayHub needs location access to discover nearby sports venues and show your location on maps.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>PlayHub needs camera access to scan QR ticket codes for court check-in and upload venue photos.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>PlayHub needs photo library access to upload venue gallery images and KYC verification documents.</string>
 	<key>CFBundleShortVersionString</key>
 	<string>$(FLUTTER_BUILD_NAME)</string>
 	<key>CFBundleSignature</key>
