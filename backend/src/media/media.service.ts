@@ -7,6 +7,7 @@ import {
   Logger,
   Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { STORAGE_PROVIDER, StorageProvider } from '../common/storage/storage-provider.interface';
 import { MediaType, Prisma } from '@prisma/client';
@@ -28,6 +29,7 @@ export class MediaService {
 
   constructor(
     private prisma: PrismaService,
+    private configService: ConfigService,
     @Inject(STORAGE_PROVIDER) private storageProvider: StorageProvider,
     private auditService: AuditService,
     @Optional() private queueService?: QueueService,
@@ -79,6 +81,8 @@ export class MediaService {
 
     const publicUrl = isPrivate ? '' : this.storageProvider.getPublicUrl(storageKey);
 
+    const activeProvider = this.configService.get<string>('STORAGE_PROVIDER') || this.configService.get<string>('MEDIA_STORAGE_PROVIDER') || 's3';
+
     // 4. Create Media Record in UPLOAD_PENDING Status
     const media = await this.prisma.media.create({
       data: {
@@ -92,7 +96,7 @@ export class MediaService {
         userId,
         url: publicUrl,
         storageKey,
-        storageProvider: 's3',
+        storageProvider: activeProvider,
         mimeType,
         fileSize,
         type: mimeType === 'application/pdf' ? MediaType.DOCUMENT : MediaType.IMAGE,
@@ -125,6 +129,7 @@ export class MediaService {
 
   /**
    * Finalizes media upload after client directly pushes binary to object storage.
+   * Performs server-authoritative HEAD verification on object existence, byte size, and MIME type.
    */
   async completeUpload(organizationId: string, mediaId: string) {
     const media = await this.prisma.media.findFirst({
@@ -135,25 +140,72 @@ export class MediaService {
       throw new NotFoundException('Media record not found or unauthorized');
     }
 
-    // Verify Object Existence in S3/R2
+    // 1. Verify Object Existence in S3/R2 via HEAD request
     const head = await this.storageProvider.headObject(media.storageKey);
     if (!head.exists) {
       await this.prisma.media.update({
         where: { id: mediaId },
         data: { status: 'FAILED' },
       });
+      await this.auditService.record({
+        organizationId,
+        action: 'media:upload_failed_missing_object',
+        resource: 'media',
+        resourceId: mediaId,
+        status: 'failure',
+      });
       throw new BadRequestException('Binary object was not found in storage. Upload incomplete.');
     }
 
-    // Update Status to READY (or PROCESSING)
+    // 2. Server-Authoritative File Size Validation from HeadObject response
+    const actualLength = head.contentLength || media.fileSize;
+    const maxAllowedSize = media.category === MediaCategory.KYC_DOCUMENT ? this.MAX_KYC_SIZE : this.MAX_IMAGE_SIZE;
+
+    if (actualLength > maxAllowedSize) {
+      await this.prisma.media.update({
+        where: { id: mediaId },
+        data: { status: 'FAILED' },
+      });
+      await this.auditService.record({
+        organizationId,
+        action: 'media:upload_failed_size_exceeded',
+        resource: 'media',
+        resourceId: mediaId,
+        payload: { actualLength, maxAllowedSize },
+        status: 'failure',
+      });
+      throw new BadRequestException(`Uploaded file size (${actualLength} bytes) exceeds category maximum limit (${maxAllowedSize} bytes).`);
+    }
+
+    // 3. Server-Authoritative Content-Type / MIME Validation from HeadObject response
+    if (head.contentType) {
+      const allowedMimes = media.category === MediaCategory.KYC_DOCUMENT ? this.ALLOWED_KYC_MIMES : this.ALLOWED_IMAGE_MIMES;
+      if (!allowedMimes.includes(head.contentType)) {
+        await this.prisma.media.update({
+          where: { id: mediaId },
+          data: { status: 'FAILED' },
+        });
+        await this.auditService.record({
+          organizationId,
+          action: 'media:upload_failed_mime_mismatch',
+          resource: 'media',
+          resourceId: mediaId,
+          payload: { actualMime: head.contentType, allowedMimes },
+          status: 'failure',
+        });
+        throw new BadRequestException(`Uploaded file MIME type [${head.contentType}] does not match permitted category media types.`);
+      }
+    }
+
+    // Update Status to READY
     const isImage = media.type === MediaType.IMAGE;
-    const nextStatus = isImage ? 'READY' : 'READY';
+    const nextStatus = 'READY';
 
     const updated = await this.prisma.media.update({
       where: { id: mediaId },
       data: {
         status: nextStatus,
-        fileSize: head.contentLength || media.fileSize,
+        fileSize: actualLength,
         url: media.visibility === 'PUBLIC' ? this.storageProvider.getPublicUrl(media.storageKey) : '',
       },
     });
@@ -163,7 +215,7 @@ export class MediaService {
       action: 'media:upload_completed',
       resource: 'media',
       resourceId: mediaId,
-      payload: { category: media.category, key: media.storageKey },
+      payload: { category: media.category, key: media.storageKey, fileSize: actualLength },
       status: 'success',
     });
 

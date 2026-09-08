@@ -5,9 +5,9 @@ services:
     image: postgres:15-alpine
     restart: always
     environment:
-      - POSTGRES_USER=playhub
-      - POSTGRES_PASSWORD=playhub_password
-      - POSTGRES_DB=playhub
+      - POSTGRES_USER=${POSTGRES_USER:-playhub}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-playhub_password}
+      - POSTGRES_DB=${POSTGRES_DB:-playhub}
     ports:
       - '5432:5432'
     volumes:
@@ -29,12 +29,13 @@ services:
     ports:
       - '3000:3000'
     environment:
-      - NODE_ENV=production
-      - PORT=3000
-      - DATABASE_URL=postgresql://playhub:playhub_password@db:5432/playhub?schema=public
-      - REDIS_URL=redis://redis:6379
-      - JWT_ACCESS_SECRET=change-me-at-least-32-chars-long-access
-      - JWT_REFRESH_SECRET=change-me-at-least-32-chars-long-refresh
+      - NODE_ENV=${NODE_ENV:-production}
+      - PORT=${PORT:-3000}
+      - DATABASE_URL=${DATABASE_URL:-postgresql://playhub:playhub_password@db:5432/playhub?schema=public}
+      - REDIS_URL=${REDIS_URL:-redis://redis:6379}
+      - JWT_ACCESS_SECRET=${JWT_ACCESS_SECRET}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET}
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3000,http://localhost:4000}
     depends_on:
       - db
       - redis

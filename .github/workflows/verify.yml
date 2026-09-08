@@ -13,6 +13,11 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    env:
+      DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/playhub_ci?schema=public"
+      JWT_ACCESS_SECRET: "ci-test-access-token-secret-min-32-chars"
+      JWT_REFRESH_SECRET: "ci-test-refresh-token-secret-min-32-chars"
+      NODE_ENV: "test"
     steps:
       - uses: actions/checkout@v4
       - name: Setup Node.js 20 LTS

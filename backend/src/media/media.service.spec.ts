@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { MediaService } from './media.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { ConfigService } from '@nestjs/config';
 import { STORAGE_PROVIDER } from '../common/storage/storage-provider.interface';
 import { AuditService } from '../common/services/audit.service';
 import { NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
@@ -24,6 +25,13 @@ describe('MediaService (Object Storage Pipeline)', () => {
     },
   };
 
+  const mockConfigService = {
+    get: jest.fn((key: string, defaultVal?: any) => {
+      if (key === 'STORAGE_PROVIDER') return 's3';
+      return defaultVal;
+    }),
+  };
+
   const mockStorage = {
     upload: jest.fn(),
     delete: jest.fn(),
@@ -36,7 +44,7 @@ describe('MediaService (Object Storage Pipeline)', () => {
       downloadUrl: 'https://s3.amazonaws.com/private_download_url',
       expiresAt: new Date(),
     }),
-    headObject: jest.fn().mockResolvedValue({ exists: true, contentLength: 5000 }),
+    headObject: jest.fn().mockResolvedValue({ exists: true, contentLength: 5000, contentType: 'image/jpeg' }),
   };
 
   const mockAuditService = {
@@ -49,6 +57,7 @@ describe('MediaService (Object Storage Pipeline)', () => {
       providers: [
         MediaService,
         { provide: PrismaService, useValue: mockPrisma },
+        { provide: ConfigService, useValue: mockConfigService },
         { provide: STORAGE_PROVIDER, useValue: mockStorage },
         { provide: AuditService, useValue: mockAuditService },
       ],

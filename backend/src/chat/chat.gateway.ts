@@ -15,7 +15,18 @@ import { ChatService } from './chat.service';
 import { AuthenticatedSocket, ChatMessageType } from './chat.types';
 
 @WebSocketGateway({
-  cors: { origin: '*' },
+  cors: {
+    origin: (origin: string, callback: Function) => {
+      const isProduction = process.env.NODE_ENV === 'production';
+      const allowedOrigins = process.env.CORS_ORIGINS?.split(',').map((o) => o.trim()) || [];
+      if (!origin || allowedOrigins.includes(origin) || !isProduction) {
+        callback(null, true);
+      } else {
+        callback(new Error('Not allowed by WebSocket CORS policy'));
+      }
+    },
+    credentials: true,
+  },
   namespace: 'chat',
 })
 export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
