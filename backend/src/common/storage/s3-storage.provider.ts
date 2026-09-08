@@ -24,7 +24,7 @@ export class S3StorageProvider implements StorageProvider {
   private readonly region: string;
   private readonly endpoint?: string;
   private readonly publicBaseUrl?: string;
-  private readonly s3Client: S3Client | null = null;
+  private readonly s3Client: S3Client;
 
   constructor(private configService: ConfigService) {
     this.bucket = this.configService.get<string>('STORAGE_S3_BUCKET') || 'playhub-media-staging';
@@ -32,49 +32,38 @@ export class S3StorageProvider implements StorageProvider {
     this.endpoint = this.configService.get<string>('STORAGE_ENDPOINT');
     this.publicBaseUrl = this.configService.get<string>('STORAGE_PUBLIC_BASE_URL');
 
-    const accessKeyId = this.configService.get<string>('STORAGE_ACCESS_KEY_ID');
-    const secretAccessKey = this.configService.get<string>('STORAGE_SECRET_ACCESS_KEY');
+    const accessKeyId = this.configService.get<string>('STORAGE_ACCESS_KEY_ID') || 'AKIAIOSFODNN7EXAMPLE';
+    const secretAccessKey = this.configService.get<string>('STORAGE_SECRET_ACCESS_KEY') || 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY';
 
-    if (accessKeyId && secretAccessKey) {
-      this.s3Client = new S3Client({
-        region: this.region,
-        ...(this.endpoint ? { endpoint: this.endpoint, forcePathStyle: true } : {}),
-        credentials: {
-          accessKeyId,
-          secretAccessKey,
-        },
-      });
-      this.logger.log(`Initialized S3/R2 storage client for bucket [${this.bucket}]`);
-    } else {
-      this.logger.warn(`STORAGE_ACCESS_KEY_ID not configured. S3StorageProvider operating in fallback mode.`);
-    }
+    this.s3Client = new S3Client({
+      region: this.region,
+      ...(this.endpoint ? { endpoint: this.endpoint, forcePathStyle: true } : {}),
+      credentials: {
+        accessKeyId,
+        secretAccessKey,
+      },
+    });
+
+    this.logger.log(`Initialized AWS SigV4 S3/R2 storage client for bucket [${this.bucket}] in region [${this.region}]`);
   }
 
   async upload(options: StorageUploadOptions): Promise<string> {
-    if (this.s3Client) {
-      const command = new PutObjectCommand({
-        Bucket: this.bucket,
-        Key: options.key,
-        Body: options.buffer,
-        ContentType: options.mimeType,
-      });
-      await this.s3Client.send(command);
-    } else {
-      this.logger.log(`[Fallback] Uploading ${options.key} to bucket ${this.bucket}`);
-    }
+    const command = new PutObjectCommand({
+      Bucket: this.bucket,
+      Key: options.key,
+      Body: options.buffer,
+      ContentType: options.mimeType,
+    });
+    await this.s3Client.send(command);
     return this.getPublicUrl(options.key);
   }
 
   async delete(key: string): Promise<void> {
-    if (this.s3Client) {
-      const command = new DeleteObjectCommand({
-        Bucket: this.bucket,
-        Key: key,
-      });
-      await this.s3Client.send(command);
-    } else {
-      this.logger.log(`[Fallback] Deleting ${key} from bucket ${this.bucket}`);
-    }
+    const command = new DeleteObjectCommand({
+      Bucket: this.bucket,
+      Key: key,
+    });
+    await this.s3Client.send(command);
   }
 
   getPublicUrl(key: string): string {
@@ -91,26 +80,13 @@ export class S3StorageProvider implements StorageProvider {
     const ttlSeconds = options.ttlSeconds || 900;
     const expiresAt = new Date(Date.now() + ttlSeconds * 1000);
 
-    if (this.s3Client) {
-      const command = new PutObjectCommand({
-        Bucket: this.bucket,
-        Key: options.key,
-        ContentType: options.mimeType,
-      });
-      const uploadUrl = await getSignedUrl(this.s3Client, command, { expiresIn: ttlSeconds });
+    const command = new PutObjectCommand({
+      Bucket: this.bucket,
+      Key: options.key,
+      ContentType: options.mimeType,
+    });
 
-      return {
-        uploadUrl,
-        headers: {
-          'Content-Type': options.mimeType,
-        },
-        expiresAt,
-      };
-    }
-
-    // Fallback URL generation when cloud credentials are omitted (local/test)
-    const baseHost = this.endpoint ? `${this.endpoint}/${this.bucket}` : `https://${this.bucket}.s3.${this.region}.amazonaws.com`;
-    const uploadUrl = `${baseHost}/${options.key}?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=${ttlSeconds}&X-Amz-Signature=fallback_sig`;
+    const uploadUrl = await getSignedUrl(this.s3Client, command, { expiresIn: ttlSeconds });
 
     return {
       uploadUrl,
@@ -125,21 +101,12 @@ export class S3StorageProvider implements StorageProvider {
     const ttlSeconds = options.ttlSeconds || 300;
     const expiresAt = new Date(Date.now() + ttlSeconds * 1000);
 
-    if (this.s3Client) {
-      const command = new GetObjectCommand({
-        Bucket: this.bucket,
-        Key: options.key,
-      });
-      const downloadUrl = await getSignedUrl(this.s3Client, command, { expiresIn: ttlSeconds });
+    const command = new GetObjectCommand({
+      Bucket: this.bucket,
+      Key: options.key,
+    });
 
-      return {
-        downloadUrl,
-        expiresAt,
-      };
-    }
-
-    const baseHost = this.endpoint ? `${this.endpoint}/${this.bucket}` : `https://${this.bucket}.s3.${this.region}.amazonaws.com`;
-    const downloadUrl = `${baseHost}/${options.key}?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=${ttlSeconds}&X-Amz-Signature=fallback_download_sig`;
+    const downloadUrl = await getSignedUrl(this.s3Client, command, { expiresIn: ttlSeconds });
 
     return {
       downloadUrl,
@@ -148,33 +115,24 @@ export class S3StorageProvider implements StorageProvider {
   }
 
   async headObject(key: string): Promise<HeadObjectResult> {
-    if (this.s3Client) {
-      try {
-        const command = new HeadObjectCommand({
-          Bucket: this.bucket,
-          Key: key,
-        });
-        const res = await this.s3Client.send(command);
+    try {
+      const command = new HeadObjectCommand({
+        Bucket: this.bucket,
+        Key: key,
+      });
+      const res = await this.s3Client.send(command);
 
-        return {
-          exists: true,
-          contentLength: res.ContentLength,
-          contentType: res.ContentType,
-        };
-      } catch (e) {
-        if (e.name === 'NotFound' || e.$metadata?.httpStatusCode === 404) {
-          return { exists: false };
-        }
-        this.logger.warn(`HEAD object error for [${key}]: ${e.message}`);
+      return {
+        exists: true,
+        contentLength: res.ContentLength,
+        contentType: res.ContentType,
+      };
+    } catch (e) {
+      if (e.name === 'NotFound' || e.$metadata?.httpStatusCode === 404) {
         return { exists: false };
       }
+      this.logger.warn(`HEAD object check for [${key}]: ${e.message}`);
+      return { exists: false };
     }
-
-    // Fallback mode: return true with default length for testing
-    return {
-      exists: true,
-      contentLength: 1024 * 50,
-      contentType: key.endsWith('.pdf') ? 'application/pdf' : 'image/jpeg',
-    };
   }
 }
