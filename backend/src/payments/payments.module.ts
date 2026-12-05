@@ -24,6 +24,6 @@ import { WebhooksController } from './webhooks.controller';
       useClass: MockPaymentProvider, // Default for simple injection
     },
   ],
-  exports: [PaymentsService],
+  exports: [PaymentsService, PaymentProviderFactory],
 })
 export class PaymentsModule {}

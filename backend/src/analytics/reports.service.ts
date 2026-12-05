@@ -118,10 +118,12 @@ export class ReportsService {
       },
     });
 
-    if (this.queueService) {
-      await this.queueService.addReportJob('generate-pdf-report', { reportJobId: reportJob.id });
-    } else {
-      // Synchronous fallback for test environments without Redis
+    const queuedJob = this.queueService
+      ? await this.queueService.addReportJob('generate-pdf-report', { reportJobId: reportJob.id })
+      : null;
+
+    if (!queuedJob) {
+      // Synchronous fallback when Redis/BullMQ queue is disabled or unavailable
       await this.processPdfReportJob(reportJob.id);
     }
 

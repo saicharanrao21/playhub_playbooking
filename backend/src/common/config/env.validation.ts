@@ -20,7 +20,8 @@ class EnvironmentVariables {
   NODE_ENV: Environment;
 
   @IsNumber()
-  PORT: number;
+  @IsOptional()
+  PORT?: number;
 
   @IsString()
   @MinLength(10)
@@ -159,9 +160,6 @@ export function validate(config: Record<string, any>) {
   if (validatedConfig.NODE_ENV === Environment.Production) {
     if (!validatedConfig.CORS_ORIGINS) {
       throw new Error('CORS_ORIGINS is required in production mode');
-    }
-    if (!validatedConfig.REDIS_URL) {
-      throw new Error('REDIS_URL is required in production mode');
     }
   }
 

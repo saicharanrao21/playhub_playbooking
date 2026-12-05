@@ -15,6 +15,11 @@ services:
         fromDatabase:
           name: playhub-staging-db
           property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: playhub-staging-redis
+          property: connectionString
       - key: JWT_ACCESS_SECRET
         generateValue: true
       - key: JWT_REFRESH_SECRET
@@ -26,7 +31,13 @@ services:
       - key: CORS_ORIGINS
         value: "*"
 
+  - type: keyvalue
+    name: playhub-staging-redis
+    plan: free
+    maxmemoryPolicy: noeviction
+    ipAllowList: []
+
 databases:
   - name: playhub-staging-db
     plan: free
-    postgresMajorVersion: "15"
+    postgresMajorVersion: "16"

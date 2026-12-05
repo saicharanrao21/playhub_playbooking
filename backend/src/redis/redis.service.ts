@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Redis, { RedisOptions } from 'ioredis';
+import { resolveRedisUrl } from './redis-connection.util';
 
 @Injectable()
 export class RedisService implements OnModuleInit, OnModuleDestroy {
@@ -24,12 +25,17 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   }
 
   private initClient() {
-    const redisUrl = this.configService.get<string>('REDIS_URL') || 'redis://localhost:6379';
+    const redisUrl = resolveRedisUrl(this.configService);
+    if (!redisUrl) {
+      this.logger.warn('REDIS_URL is not configured. Operating in database fallback mode.');
+      return;
+    }
 
     const options: RedisOptions = {
       maxRetriesPerRequest: 3,
       enableReadyCheck: true,
       lazyConnect: true,
+      ...(redisUrl.startsWith('rediss://') ? { tls: {} } : {}),
       retryStrategy: (times) => {
         if (times > 5) {
           this.logger.warn(`Redis connection retry limit reached (${times} attempts). Falling back to database.`);

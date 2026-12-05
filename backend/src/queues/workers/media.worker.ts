@@ -2,6 +2,7 @@ import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/commo
 import { ConfigService } from '@nestjs/config';
 import { Worker, Job } from 'bullmq';
 import { PrismaService } from '../../prisma/prisma.service';
+import { resolveRedisUrl, parseBullMqRedisConnection } from '../../redis/redis-connection.util';
 
 @Injectable()
 export class MediaWorker implements OnModuleInit, OnModuleDestroy {
@@ -25,8 +26,13 @@ export class MediaWorker implements OnModuleInit, OnModuleDestroy {
   }
 
   private initWorker() {
-    const redisUrl = this.configService.get<string>('REDIS_URL') || 'redis://localhost:6379';
-    const connection = this.parseRedisUrl(redisUrl);
+    const redisUrl = resolveRedisUrl(this.configService);
+    if (!redisUrl) {
+      this.logger.warn('REDIS_URL is not configured. MediaWorker disabled.');
+      return;
+    }
+
+    const connection = parseBullMqRedisConnection(redisUrl);
 
     try {
       this.worker = new Worker(
@@ -60,21 +66,12 @@ export class MediaWorker implements OnModuleInit, OnModuleDestroy {
       this.worker.on('failed', (job, err) => {
         this.logger.error(`Media processing job [${job?.id}] failed: ${err.message}`, err.stack);
       });
+
+      this.worker.on('error', (err) => {
+        this.logger.warn(`MediaWorker error: ${err.message}`);
+      });
     } catch (e) {
       this.logger.warn(`Failed to initialize MediaWorker: ${e.message}`);
-    }
-  }
-
-  private parseRedisUrl(url: string) {
-    try {
-      const parsed = new URL(url);
-      return {
-        host: parsed.hostname || 'localhost',
-        port: parseInt(parsed.port || '6379', 10),
-        password: parsed.password || undefined,
-      };
-    } catch (_) {
-      return { host: 'localhost', port: 6379 };
     }
   }
 }

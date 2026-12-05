@@ -9,10 +9,11 @@ import { MediaWorker } from './workers/media.worker';
 import { ReportWorker } from './workers/report.worker';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { FinanceModule } from '../finance/finance.module';
+import { AnalyticsModule } from '../analytics/analytics.module';
 
 @Global()
 @Module({
-  imports: [ConfigModule, NotificationsModule, FinanceModule],
+  imports: [ConfigModule, NotificationsModule, FinanceModule, AnalyticsModule],
   providers: [
     QueueService,
     NotificationWorker,

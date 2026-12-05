@@ -101,12 +101,16 @@ export class WebhooksService {
       throw e;
     }
 
-    // 3. Enqueue Webhook Job to BullMQ Queue
-    await this.queueService.addWebhookJob(
+    // 3. Enqueue Webhook Job to BullMQ Queue (fallback synchronously if Redis queue unavailable)
+    const job = await this.queueService.addWebhookJob(
       'process-webhook',
       { webhookEventId: webhookEvent.id },
       { jobId: webhookEvent.id },
     );
+
+    if (!job) {
+      await this.processWebhookEvent(webhookEvent.id);
+    }
 
     if (this.metricsService) {
       this.metricsService.webhooksTotal.inc({ provider: pType, status: 'queued' });

@@ -2,6 +2,7 @@ import { Injectable, Logger, OnModuleInit, OnModuleDestroy, Optional } from '@ne
 import { ConfigService } from '@nestjs/config';
 import { Queue, JobsOptions } from 'bullmq';
 import { MetricsService } from '../observability/metrics.service';
+import { resolveRedisUrl, parseBullMqRedisConnection } from '../redis/redis-connection.util';
 
 export interface QueueHealthStats {
   queueName: string;
@@ -35,8 +36,13 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
   }
 
   private initQueues() {
-    const redisUrl = this.configService.get<string>('REDIS_URL') || 'redis://localhost:6379';
-    const connection = this.parseRedisUrl(redisUrl);
+    const redisUrl = resolveRedisUrl(this.configService);
+    if (!redisUrl) {
+      this.logger.warn('REDIS_URL is not configured. Skipping BullMQ queue initialization.');
+      return;
+    }
+
+    const connection = parseBullMqRedisConnection(redisUrl);
 
     const queueNames = ['notifications', 'finance', 'reconciliation', 'settlement', 'webhooks', 'media', 'reports'];
 
@@ -56,6 +62,10 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
           connection,
           prefix: 'playhub:queue',
           defaultJobOptions,
+        });
+
+        queue.on('error', (err) => {
+          this.logger.warn(`BullMQ Queue [${name}] error: ${err.message}`);
         });
 
         this.queues.set(name, queue);
@@ -190,16 +200,4 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
     return retried;
   }
 
-  private parseRedisUrl(url: string) {
-    try {
-      const parsed = new URL(url);
-      return {
-        host: parsed.hostname || 'localhost',
-        port: parseInt(parsed.port || '6379', 10),
-        password: parsed.password || undefined,
-      };
-    } catch (_) {
-      return { host: 'localhost', port: 6379 };
-    }
-  }
 }
