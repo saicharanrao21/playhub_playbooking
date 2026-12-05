@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.playhub.app.playhub_playbooking"
-    compileSdk = 34
+    compileSdk = 36
     ndkVersion = "28.2.13676358"
 
     compileOptions {
