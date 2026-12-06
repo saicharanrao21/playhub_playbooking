@@ -162,32 +162,39 @@ class _PartnerFinanceScreenState extends ConsumerState<PartnerFinanceScreen> {
                   const SizedBox(height: 18),
                   Text('Double-Entry Ledger (${_ledger.length})', style: tt.titleLarge),
                   const SizedBox(height: 8),
-                  ..._ledger.take(15).map((e) => Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: PlayHubCard(
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text((e['account'] ?? 'LEDGER').toString(), style: tt.titleMedium),
-                                    Text((e['transaction']?['description'] ?? 'Entry').toString(), style: tt.bodySmall),
-                                  ],
+                  ..._ledger.take(15).map((e) {
+                        final txType = (e['type'] ?? e['account'] ?? 'TRANSACTION').toString();
+                        final desc = (e['description'] ?? e['transaction']?['description'] ?? 'Entry').toString();
+                        final amount = e['amount'] != null
+                            ? (txType == 'REFUND' || txType == 'PAYOUT'
+                                ? -PlayHubFormatters.toDouble(e['amount'])
+                                : PlayHubFormatters.toDouble(e['amount']))
+                            : (PlayHubFormatters.toDouble(e['credit']) > 0
+                                ? PlayHubFormatters.toDouble(e['credit'])
+                                : -PlayHubFormatters.toDouble(e['debit']));
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: PlayHubCard(
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(txType, style: tt.titleMedium),
+                                      Text(desc, style: tt.bodySmall),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              Text(
-                                PlayHubFormatters.currency(
-                                  PlayHubFormatters.toDouble(e['credit']) > 0
-                                      ? PlayHubFormatters.toDouble(e['credit'])
-                                      : -PlayHubFormatters.toDouble(e['debit']),
+                                Text(
+                                  PlayHubFormatters.currency(amount),
+                                  style: tt.titleMedium,
                                 ),
-                                style: tt.titleMedium,
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                      )),
+                        );
+                      }),
                 ],
               ),
             ),

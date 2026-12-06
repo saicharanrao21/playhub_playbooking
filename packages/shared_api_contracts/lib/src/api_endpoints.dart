@@ -77,8 +77,7 @@ abstract final class ApiEndpoints {
   static String partnerVenues(String orgId) => '/organizations/$orgId/venues';
   static String partnerVenueOperatingHours(String orgId, String venueId) =>
       '/organizations/$orgId/venues/$venueId/operating-hours';
-  static String partnerFacilities(String orgId, String venueId) =>
-      '/organizations/$orgId/venues/$venueId/facilities';
+  static String partnerFacilities(String orgId) => '/organizations/$orgId/facilities';
   static String partnerFacilityPricing(String orgId, String fId) =>
       '/organizations/$orgId/facilities/$fId/pricing-rules';
   static String partnerAvailabilityBlocks(String orgId, String fId) =>

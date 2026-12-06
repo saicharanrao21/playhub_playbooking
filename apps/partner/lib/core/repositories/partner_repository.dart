@@ -109,7 +109,10 @@ class PartnerRepository {
   }
 
   Future<List<FacilityModel>> getFacilities(String orgId, String venueId) async {
-    final res = await _client.get(ApiEndpoints.partnerFacilities(orgId, venueId));
+    final res = await _client.get(
+      ApiEndpoints.partnerFacilities(orgId),
+      query: {'venueId': venueId},
+    );
     final raw = res is List ? res : ((res as Map)['items'] as List? ?? const []);
     return raw.whereType<Map<String, dynamic>>().map(FacilityModel.fromJson).toList();
   }
@@ -123,13 +126,12 @@ class PartnerRepository {
     required int slotDuration,
   }) async {
     await _client.post(
-      ApiEndpoints.partnerFacilities(orgId, venueId),
+      ApiEndpoints.partnerFacilities(orgId),
+      query: {'venueId': venueId},
       data: {
         'categoryId': categoryId,
         'name': name.trim(),
         'capacity': capacity,
-        'defaultSlotDuration': slotDuration,
-        'supportedSlotDurations': [slotDuration],
       },
     );
   }
@@ -148,10 +150,10 @@ class PartnerRepository {
       ApiEndpoints.partnerFacilityPricing(orgId, facilityId),
       data: {
         'name': name.trim(),
-        'pricePerSlot': pricePerSlot,
+        'basePrice': pricePerSlot,
         'currency': 'INR',
         'priority': 1,
-        'isDefault': true,
+        'isActive': true,
       },
     );
   }
@@ -168,8 +170,8 @@ class PartnerRepository {
       data: {
         'startTime': startTimeIso,
         'endTime': endTimeIso,
-        'reason': reason,
-        'isRecurring': false,
+        'reason': 'MAINTENANCE',
+        'notes': reason.trim(),
       },
     );
   }
