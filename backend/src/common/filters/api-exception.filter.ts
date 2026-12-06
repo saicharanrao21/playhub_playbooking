@@ -31,8 +31,17 @@ export class ApiExceptionFilter implements ExceptionFilter {
 
     // Handle Prisma Errors
     if (exception instanceof Prisma.PrismaClientKnownRequestError) {
-      status = HttpStatus.BAD_REQUEST;
+      status = this._getPrismaStatus(exception.code);
       message = this._handlePrismaError(exception);
+    } else if (exception instanceof Prisma.PrismaClientUnknownRequestError) {
+      const rawMsg = exception.message || '';
+      if (rawMsg.includes('23P01') || rawMsg.includes('no_overlapping_bookings')) {
+        status = HttpStatus.CONFLICT;
+        message = 'The requested slot is already booked or updated concurrently. Please refresh and retry.';
+      } else if (rawMsg.includes('40001') || rawMsg.includes('could not serialize access')) {
+        status = HttpStatus.CONFLICT;
+        message = 'The requested slot or resource was modified concurrently. Please refresh and retry.';
+      }
     } else if (exception instanceof Prisma.PrismaClientValidationError) {
       status = HttpStatus.UNPROCESSABLE_ENTITY;
       message = 'Validation failed in the database layer.';
@@ -58,8 +67,10 @@ export class ApiExceptionFilter implements ExceptionFilter {
         exception.stack,
       );
     } else {
+      const codeTag =
+        exception instanceof Prisma.PrismaClientKnownRequestError ? ` (${exception.code})` : '';
       this.logger.warn(
-        `[${requestId}] ${request.method} ${request.url} - ${status} - ${JSON.stringify(message)}`,
+        `[${requestId}] ${request.method} ${request.url} - ${status}${codeTag} - ${JSON.stringify(message)}`,
       );
     }
 
@@ -86,6 +97,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
     if (exception instanceof Prisma.PrismaClientKnownRequestError) {
       if (exception.code === 'P2002') return 'UNIQUE_CONSTRAINT_FAILED';
       if (exception.code === 'P2025') return 'RESOURCE_NOT_FOUND';
+      if (exception.code === 'P2034') return 'RESOURCE_CONFLICT';
     }
 
     switch (status) {
@@ -96,7 +108,22 @@ export class ApiExceptionFilter implements ExceptionFilter {
       case 409: return 'RESOURCE_CONFLICT';
       case 422: return 'VALIDATION_ERROR';
       case 429: return 'RATE_LIMITED';
+      case 503: return 'SERVICE_UNAVAILABLE';
       default: return 'INTERNAL_ERROR';
+    }
+  }
+
+  private _getPrismaStatus(code: string): number {
+    switch (code) {
+      case 'P2002':
+      case 'P2034':
+        return HttpStatus.CONFLICT;
+      case 'P2025':
+        return HttpStatus.NOT_FOUND;
+      case 'P2028':
+        return HttpStatus.SERVICE_UNAVAILABLE;
+      default:
+        return HttpStatus.BAD_REQUEST;
     }
   }
 
@@ -109,6 +136,10 @@ export class ApiExceptionFilter implements ExceptionFilter {
         return `Unique constraint failed on the fields: ${target}`;
       case 'P2025':
         return 'An operation failed because it depends on one or more records that were not found.';
+      case 'P2028':
+        return 'Server busy processing concurrent transactions. Please retry.';
+      case 'P2034':
+        return 'The requested slot or resource was modified concurrently. Please refresh and retry.';
       default:
         return 'A database error occurred.';
     }

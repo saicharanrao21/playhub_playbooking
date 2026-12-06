@@ -25,29 +25,43 @@ export class PricingService {
     startTime: Date,
     endTime: Date,
     timezone: string = 'UTC',
+    tx?: any,
+    preloadedRules?: PricingRule[],
   ): Promise<PricingResult> {
+    const db = tx || this.prisma;
+    const rules =
+      preloadedRules ??
+      (await db.pricingRule.findMany({
+        where: {
+          facilityId,
+          isActive: true,
+          OR: [
+            { effectiveFrom: null },
+            { effectiveFrom: { lte: endTime } },
+          ],
+          AND: [
+            {
+              OR: [
+                { effectiveTo: null },
+                { effectiveTo: { gte: startTime } },
+              ],
+            },
+          ],
+        },
+        orderBy: { priority: 'desc' },
+      }));
+
+    return this.calculatePriceWithRules(rules, startTime, endTime, timezone);
+  }
+
+  calculatePriceWithRules(
+    rules: PricingRule[],
+    startTime: Date,
+    endTime: Date,
+    timezone: string = 'UTC',
+  ): PricingResult {
     const startDt = DateTime.fromJSDate(startTime).setZone(timezone);
     const endDt = DateTime.fromJSDate(endTime).setZone(timezone);
-
-    const rules = await this.prisma.pricingRule.findMany({
-      where: {
-        facilityId,
-        isActive: true,
-        OR: [
-          { effectiveFrom: null },
-          { effectiveFrom: { lte: endTime } },
-        ],
-        AND: [
-          {
-            OR: [
-              { effectiveTo: null },
-              { effectiveTo: { gte: startTime } },
-            ],
-          },
-        ],
-      },
-      orderBy: { priority: 'desc' },
-    });
 
     if (rules.length === 0) {
       throw new Error('No active pricing rules found for this facility');

@@ -1,4 +1,5 @@
 import http from 'k6/http';
+import crypto from 'k6/crypto';
 import { check, sleep } from 'k6';
 import { Trend } from 'k6/metrics';
 import { config, thresholds } from '../config/env.js';
@@ -11,7 +12,10 @@ export const options = {
     { duration: '40s', target: 100 },
     { duration: '10s', target: 0 },
   ],
-  thresholds: thresholds,
+  thresholds: {
+    ...thresholds,
+    webhook_ack_duration: ['p(95)<200'],
+  },
 };
 
 export default function () {
@@ -30,13 +34,15 @@ export default function () {
     },
   });
 
+  const signature = crypto.hmac('sha256', config.webhookSecret, payload, 'hex');
+
   const res = http.post(
     `${config.baseUrl}/webhooks/razorpay`,
     payload,
     {
       headers: {
         'Content-Type': 'application/json',
-        'x-razorpay-signature': 'mock_signature_for_load_test',
+        'x-razorpay-signature': signature,
         'x-request-id': `wh_load_${eventId}`,
       },
     },

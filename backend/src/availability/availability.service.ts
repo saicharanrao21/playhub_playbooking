@@ -80,11 +80,15 @@ export class AvailabilityService {
 
     availableIntervals = TimeInterval.merge(availableIntervals);
 
-    // 4. Subtract Blocks (Fixed and Recurring) and Bookings
+    // 4. Subtract Blocks (Fixed and Recurring) and Bookings, and preload active PricingRules once
     const startOfQuery = date.toJSDate();
     const endOfQuery = date.plus({ days: 1 }).toJSDate();
+    const pricingEndOfQuery = date.plus({ days: 2 }).toJSDate();
+    const canPreloadRules =
+      typeof prisma?.pricingRule?.findMany === 'function' &&
+      typeof (this.pricingService as any).calculatePriceWithRules === 'function';
 
-    const [blocks, bookings] = await Promise.all([
+    const [blocks, bookings, preloadedRules] = await Promise.all([
       prisma.availabilityBlock.findMany({
         where: {
           facilityId,
@@ -104,6 +108,17 @@ export class AvailabilityService {
           endTime: { gt: startOfQuery },
         },
       }),
+      canPreloadRules
+        ? prisma.pricingRule.findMany({
+            where: {
+              facilityId,
+              isActive: true,
+              OR: [{ effectiveFrom: null }, { effectiveFrom: { lte: pricingEndOfQuery } }],
+              AND: [{ OR: [{ effectiveTo: null }, { effectiveTo: { gte: startOfQuery } }] }],
+            },
+            orderBy: { priority: 'desc' },
+          })
+        : Promise.resolve(undefined),
     ]);
 
     const subtractIntervals: TimeInterval[] = [];
@@ -151,12 +166,19 @@ export class AvailabilityService {
 
         // Calculate price for this specific slot
         try {
-          const pricing = await this.pricingService.calculatePrice(
-            facilityId,
-            currentStart.toJSDate(),
-            slotEnd.toJSDate(),
-            timezone,
-          );
+          const pricing = preloadedRules
+            ? this.pricingService.calculatePriceWithRules(
+                preloadedRules,
+                currentStart.toJSDate(),
+                slotEnd.toJSDate(),
+                timezone,
+              )
+            : await this.pricingService.calculatePrice(
+                facilityId,
+                currentStart.toJSDate(),
+                slotEnd.toJSDate(),
+                timezone,
+              );
 
           slots.push({
             startTime: currentStart.toISO(),

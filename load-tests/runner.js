@@ -67,31 +67,70 @@ async function runSmokeProfile() {
   console.log('✅ Smoke Profile Passed!');
 }
 
+async function resolveTargetSlot(facilityId, headers) {
+  if (process.env.SLOT_START_TIME && process.env.SLOT_END_TIME) {
+    return { startTime: process.env.SLOT_START_TIME, endTime: process.env.SLOT_END_TIME };
+  }
+
+  const daysAhead = parseInt(process.env.DAYS_AHEAD || '14', 10);
+  const slotIndex = parseInt(process.env.SLOT_INDEX || '0', 10);
+  const target = new Date();
+  target.setUTCDate(target.getUTCDate() + daysAhead);
+  const dateStr = target.toISOString().slice(0, 10);
+
+  const avail = await makeRequest(`/facilities/${facilityId}/availability?date=${dateStr}`, 'GET', null, headers);
+  if (avail.status === 200 && avail.data) {
+    try {
+      const parsed = JSON.parse(avail.data);
+      const slots = parsed.slots || [];
+      const chosen = slots[slotIndex] || slots[0];
+      if (chosen?.startTime && chosen?.endTime) {
+        return { startTime: chosen.startTime, endTime: chosen.endTime };
+      }
+    } catch {}
+  }
+
+  target.setUTCHours(10, 0, 0, 0);
+  return {
+    startTime: target.toISOString(),
+    endTime: new Date(target.getTime() + 60 * 60 * 1000).toISOString(),
+  };
+}
+
 async function runConcurrencyProfile() {
   console.log(`⚡ Running PlayHub Booking Concurrency Contention Benchmark (${CONCURRENCY} Concurrent VUs)`);
 
-  const tomorrow = new Date();
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  tomorrow.setHours(18, 0, 0, 0);
-
-  const startTime = tomorrow.toISOString();
-  const endTime = new Date(tomorrow.getTime() + 60 * 60 * 1000).toISOString();
+  const facilityId = process.env.FACILITY_ID || 'fac_football_001';
+  const authHdr = process.env.JWT_TOKEN ? { Authorization: `Bearer ${process.env.JWT_TOKEN}` } : {};
+  const { startTime, endTime } = await resolveTargetSlot(facilityId, authHdr);
+  console.log(`   - Target Contention Slot: ${startTime} -> ${endTime}`);
 
   let successes = 0;
   let conflicts = 0;
   let errors = 0;
   let totalDuration = 0;
+  const statusCounts = {};
 
   const tasks = Array.from({ length: CONCURRENCY }).map(async (_, idx) => {
     const idempotencyKey = `race_key_${idx}_${Date.now()}`;
     const res = await makeRequest(
       '/bookings',
       'POST',
-      { startTime, endTime, idempotencyKey },
-      { 'x-idempotency-key': idempotencyKey, 'x-organization-id': 'org-101' },
+      {
+        facilityId,
+        startTime,
+        endTime,
+        idempotencyKey,
+      },
+      {
+        'x-idempotency-key': idempotencyKey,
+        'x-organization-id': process.env.ORGANIZATION_ID || 'org-101',
+        ...authHdr,
+      },
     );
 
     totalDuration += res.duration;
+    statusCounts[res.status] = (statusCounts[res.status] || 0) + 1;
 
     if (res.status === 201 || res.status === 200) {
       successes++;
@@ -108,6 +147,7 @@ async function runConcurrencyProfile() {
   console.log(`   - Successful Bookings (201/200): ${successes}`);
   console.log(`   - Slot Conflicts Detected (409): ${conflicts}`);
   console.log(`   - Errors (500/Other):           ${errors}`);
+  console.log(`   - HTTP Status Breakdown:        ${JSON.stringify(statusCounts)}`);
   console.log(`   - Average Latency:              ${Math.round(totalDuration / CONCURRENCY)}ms`);
 
   if (errors === 0) {

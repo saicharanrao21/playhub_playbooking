@@ -8,16 +8,13 @@ export const config = {
   facilityId: __ENV.FACILITY_ID || 'test-facility-101',
   venueId: __ENV.VENUE_ID || 'test-venue-101',
   jwtToken: __ENV.JWT_TOKEN || 'mock_jwt_token_for_load_test',
+  webhookSecret: __ENV.WEBHOOK_SECRET || 'test_webhook_secret',
 };
 
 export const thresholds = {
   // HTTP SLA Thresholds
   http_req_duration: ['p(95)<300', 'p(99)<800'], // p95 < 300ms, p99 < 800ms
   http_req_failed: ['rate<0.01'],               // Error rate < 1%
-
-  // Custom Business Metric Thresholds
-  booking_conflicts_total: ['count>=0'],
-  webhook_ack_duration: ['p(95)<200'],          // Webhook ACK < 200ms
 };
 
 export function getHeaders(token = config.jwtToken, orgId = config.organizationId) {
