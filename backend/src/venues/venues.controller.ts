@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Body, UseGuards, Param, Query } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Body, UseGuards, Param, Query, ParseArrayPipe } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiHeader } from '@nestjs/swagger';
 import { VenuesService } from './venues.service';
 import { CreateVenueDto } from './dto/create-venue.dto';
@@ -73,7 +73,7 @@ export class VenuesController {
   async updateOperatingHours(
     @OrganizationContext() organizationId: string,
     @Param('id') id: string,
-    @Body() hours: OperatingHoursDto[],
+    @Body(new ParseArrayPipe({ items: OperatingHoursDto })) hours: OperatingHoursDto[],
   ) {
     return this.venuesService.updateOperatingHours(organizationId, id, hours);
   }

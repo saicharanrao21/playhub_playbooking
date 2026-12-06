@@ -44,6 +44,9 @@ export class SettlementService {
         } else if (t.type === 'REFUND') {
           grossAmount -= amt;
           commission -= meta.commissionReversed || 0;
+        } else if (t.type === 'ADJUSTMENT') {
+          const isDebit = String(meta.direction || '').toUpperCase() === 'DEBIT' || amt < 0;
+          grossAmount += isDebit ? -Math.abs(amt) : Math.abs(amt);
         }
       }
 

@@ -189,6 +189,7 @@ export class DisputesService {
         dispute.organizationId,
         payment.id,
         `Dispute Resolution: ${resolutionNotes}`,
+        requestedRefund,
       );
     }
 

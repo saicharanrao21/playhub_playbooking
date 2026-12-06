@@ -40,11 +40,12 @@ export class StripePaymentProvider implements IPaymentProvider {
       });
 
       return {
-        id: intent.client_secret as string,
+        id: intent.id,
         amount: intent.amount,
         currency: intent.currency.toUpperCase(),
         providerMetadata: {
           paymentIntentId: intent.id,
+          clientSecret: intent.client_secret,
         },
       };
     } catch (error) {

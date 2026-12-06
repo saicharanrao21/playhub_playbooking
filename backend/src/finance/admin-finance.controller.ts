@@ -18,6 +18,11 @@ import { PlatformAdminGuard } from '../common/guards/platform-admin.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { UserIdentity } from '../common/interfaces/user-identity.interface';
 import { CreateCommissionConfigDto } from './dto/create-commission-config.dto';
+import {
+  UpdateCommissionConfigDto,
+  CompletePayoutDto,
+  FailPayoutDto,
+} from './dto/update-finance.dto';
 import { CreateAdjustmentDto } from './dto/create-adjustment.dto';
 import { CreateSettlementDto } from './dto/create-settlement.dto';
 import { ReconciliationQueryDto } from './dto/reconciliation-query.dto';
@@ -63,7 +68,7 @@ export class AdminFinanceController {
   @ApiOperation({ summary: 'Update/activate/deactivate commission configuration' })
   async updateCommissionConfig(
     @Param('id') id: string,
-    @Body() dto: Partial<CreateCommissionConfigDto>,
+    @Body() dto: UpdateCommissionConfigDto,
   ) {
     return this.financeService.updateCommissionConfig(id, dto);
   }
@@ -100,9 +105,9 @@ export class AdminFinanceController {
   async completePayout(
     @CurrentUser() admin: UserIdentity,
     @Param('id') id: string,
-    @Body('providerReference') providerReference: string,
+    @Body() dto: CompletePayoutDto,
   ) {
-    return this.payoutService.completePayout(id, providerReference || 'MOCK_REF_123', admin.userId);
+    return this.payoutService.completePayout(id, dto.providerReference, admin.userId);
   }
 
   @Post('payouts/:id/fail')
@@ -110,8 +115,8 @@ export class AdminFinanceController {
   async failPayout(
     @CurrentUser() admin: UserIdentity,
     @Param('id') id: string,
-    @Body('reason') reason: string,
+    @Body() dto: FailPayoutDto,
   ) {
-    return this.payoutService.failPayout(id, reason || 'Bank transfer failed', admin.userId);
+    return this.payoutService.failPayout(id, dto.reason || 'Bank transfer failed', admin.userId);
   }
 }

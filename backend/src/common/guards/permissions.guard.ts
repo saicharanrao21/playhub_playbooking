@@ -18,22 +18,29 @@ export class PermissionsGuard implements CanActivate {
 
     const { user } = context.switchToHttp().getRequest();
 
-    if (!user || !user.permissions) {
+    if (!user) {
       throw new ForbiddenException('Insufficient permissions');
     }
 
+    const userPermissions: string[] = Array.isArray(user.permissions) ? user.permissions : [];
+    const userRoles: string[] = Array.isArray(user.roles) ? user.roles : [];
+
     // Platform Admins and Super Admins bypass individual permission checks
     if (
-      user.roles?.includes('PLATFORM_ADMIN') ||
-      user.roles?.includes('PLAYHUB_SUPER_ADMIN') ||
       user.isPlatformAdmin ||
-      user.permissions.includes('*')
+      userRoles.includes('PLATFORM_ADMIN') ||
+      userRoles.includes('PLAYHUB_SUPER_ADMIN') ||
+      userPermissions.includes('*')
     ) {
       return true;
     }
 
+    if (userPermissions.length === 0) {
+      throw new ForbiddenException('Insufficient permissions');
+    }
+
     const hasPermission = requiredPermissions.every((permission) =>
-      user.permissions.includes(permission) || user.permissions.includes('*'),
+      userPermissions.includes(permission) || userPermissions.includes('*'),
     );
 
     if (!hasPermission) {

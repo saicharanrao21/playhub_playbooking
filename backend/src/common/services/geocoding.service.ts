@@ -72,12 +72,61 @@ export class GeocodingService {
 
   /**
    * Forward Geocoding: Address string -> Lat/Lng coordinates.
-   * Deterministic geocoder with fallback coordinates for known staging locations.
+   * Uses Google Maps Geocoding API if configured, else OpenStreetMap Nominatim HTTP API,
+   * with deterministic offline fallback for local/isolated test runs.
    */
   async geocodeAddress(address: string, city?: string): Promise<GeocodeResult> {
+    const query = [address, city, 'India'].filter(Boolean).join(', ');
+    const googleKey = process.env.GOOGLE_MAPS_API_KEY;
+
+    if (googleKey && !process.env.JEST_WORKER_ID) {
+      try {
+        const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(query)}&key=${encodeURIComponent(googleKey)}`;
+        const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
+        if (res.ok) {
+          const data: any = await res.json();
+          const first = data?.results?.[0];
+          if (first?.geometry?.location) {
+            return {
+              latitude: Number(first.geometry.location.lat),
+              longitude: Number(first.geometry.location.lng),
+              formattedAddress: first.formatted_address || address,
+              city: city || undefined,
+            };
+          }
+        }
+      } catch (e: any) {
+        this.logger.warn(`Google Maps geocode failed: ${e.message}`);
+      }
+    }
+
+    if (!process.env.JEST_WORKER_ID) {
+      try {
+        const base = process.env.NOMINATIM_BASE_URL || 'https://nominatim.openstreetmap.org';
+        const url = `${base.replace(/\/$/, '')}/search?format=jsonv2&limit=1&q=${encodeURIComponent(query)}`;
+        const res = await fetch(url, {
+          headers: { 'User-Agent': 'PlayHubPlatform/1.0 (ops@playhub.app)' },
+          signal: AbortSignal.timeout(3000),
+        });
+        if (res.ok) {
+          const items: any[] = await res.json();
+          if (Array.isArray(items) && items.length > 0) {
+            return {
+              latitude: Number(items[0].lat),
+              longitude: Number(items[0].lon),
+              formattedAddress: items[0].display_name || address,
+              city: city || items[0].address?.city || undefined,
+              country: 'India',
+            };
+          }
+        }
+      } catch (e: any) {
+        this.logger.warn(`Nominatim geocode failed, falling back locally: ${e.message}`);
+      }
+    }
+
     const combined = `${address} ${city || ''}`.toLowerCase();
 
-    // Staging / Known landmarks lookup table for instant high-precision location matches
     if (combined.includes('gachibowli') || combined.includes('hitech city')) {
       return { latitude: 17.4401, longitude: 78.3489, formattedAddress: address, city: 'Hyderabad', state: 'Telangana', country: 'India' };
     }
@@ -97,10 +146,9 @@ export class GeocodingService {
       return { latitude: 12.9716, longitude: 77.5946, formattedAddress: address, city: 'Bangalore', state: 'Karnataka', country: 'India' };
     }
 
-    // Default fallback center
     return {
-      latitude: 17.4401 + (Math.random() - 0.5) * 0.05,
-      longitude: 78.3489 + (Math.random() - 0.5) * 0.05,
+      latitude: 17.4401,
+      longitude: 78.3489,
       formattedAddress: address,
       city: city || 'Hyderabad',
       state: 'Telangana',
@@ -112,7 +160,50 @@ export class GeocodingService {
    * Reverse Geocoding: Coordinates -> Address/City/Area.
    */
   async reverseGeocode(latitude: number, longitude: number): Promise<GeocodeResult> {
-    // City center check
+    if (!process.env.JEST_WORKER_ID) {
+      try {
+        const googleKey = process.env.GOOGLE_MAPS_API_KEY;
+        if (googleKey) {
+          const url = `https://maps.googleapis.com/maps/api/geocode/json?latlng=${latitude},${longitude}&key=${encodeURIComponent(googleKey)}`;
+          const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
+          if (res.ok) {
+            const data: any = await res.json();
+            const first = data?.results?.[0];
+            if (first?.formatted_address) {
+              return {
+                latitude,
+                longitude,
+                formattedAddress: first.formatted_address,
+                country: 'India',
+              };
+            }
+          }
+        }
+
+        const base = process.env.NOMINATIM_BASE_URL || 'https://nominatim.openstreetmap.org';
+        const url = `${base.replace(/\/$/, '')}/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}`;
+        const res = await fetch(url, {
+          headers: { 'User-Agent': 'PlayHubPlatform/1.0 (ops@playhub.app)' },
+          signal: AbortSignal.timeout(3000),
+        });
+        if (res.ok) {
+          const data: any = await res.json();
+          if (data?.display_name) {
+            return {
+              latitude,
+              longitude,
+              formattedAddress: data.display_name,
+              city: data.address?.city || data.address?.town || data.address?.state_district,
+              state: data.address?.state,
+              country: data.address?.country,
+            };
+          }
+        }
+      } catch (e: any) {
+        this.logger.warn(`Reverse geocode provider unavailable: ${e.message}`);
+      }
+    }
+
     const distHyd = this.calculateDistanceKm(latitude, longitude, 17.385, 78.4867);
     const distBlr = this.calculateDistanceKm(latitude, longitude, 12.9716, 77.5946);
 

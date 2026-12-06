@@ -10,6 +10,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import * as fs from 'fs/promises';
 import * as path from 'path';
+import * as crypto from 'crypto';
 
 @Injectable()
 export class LocalFilesystemStorageProvider implements StorageProvider {
@@ -70,9 +71,17 @@ export class LocalFilesystemStorageProvider implements StorageProvider {
   async createPresignedDownload(options: { key: string; ttlSeconds?: number }): Promise<PresignedDownloadResult> {
     const ttlSeconds = options.ttlSeconds || 300;
     const expiresAt = new Date(Date.now() + ttlSeconds * 1000);
+    const signingKey =
+      process.env.JWT_ACCESS_SECRET ||
+      process.env.STORAGE_SIGNING_SECRET ||
+      'playhub-local-storage-hmac';
+    const token = crypto
+      .createHmac('sha256', signingKey)
+      .update(`${options.key}:${expiresAt.getTime()}`)
+      .digest('hex');
 
     return {
-      downloadUrl: `${this.publicBaseUrl}/${options.key}?token=signed_local_token&expires=${expiresAt.getTime()}`,
+      downloadUrl: `${this.publicBaseUrl}/${options.key}?token=${token}&expires=${expiresAt.getTime()}`,
       expiresAt,
     };
   }
@@ -86,10 +95,8 @@ export class LocalFilesystemStorageProvider implements StorageProvider {
         contentLength: stats.size,
       };
     } catch {
-      // In local dev/testing mode when file hasn't been uploaded via direct HTTP yet, return simulated existence
       return {
-        exists: true,
-        contentLength: 2048,
+        exists: false,
       };
     }
   }

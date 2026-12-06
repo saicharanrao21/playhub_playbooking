@@ -29,6 +29,10 @@ export class OrganizationGuard implements CanActivate {
       throw new ForbiddenException('User is not a member of this organization');
     }
 
+    if ((membership as any).status && (membership as any).status !== 'ACTIVE') {
+      throw new ForbiddenException('Organization membership is not active');
+    }
+
     // Extract all permissions from all roles
     const roles = membership.roles.map(r => r.name);
     const permissions = new Set<string>();

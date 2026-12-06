@@ -8,6 +8,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { ConflictException } from '@nestjs/common';
 import { BookingStatus, VenueStatus, FacilityStatus } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
+import { DateTime } from 'luxon';
 
 describe('BookingsService (Concurrency & Double-Booking Protection)', () => {
   let service: BookingsService;
@@ -51,8 +52,13 @@ describe('BookingsService (Concurrency & Double-Booking Protection)', () => {
     }),
   };
 
+  const futureStart = DateTime.now().plus({ days: 2 }).startOf('hour').toISO()!;
+  const futureEnd = DateTime.now().plus({ days: 2 }).startOf('hour').plus({ hours: 1 }).toISO()!;
+
   const mockAvailabilityService = {
-    getAvailability: jest.fn().mockResolvedValue({ slots: [] }),
+    getAvailability: jest.fn().mockImplementation(async () => ({
+      slots: [{ startTime: futureStart, endTime: futureEnd }],
+    })),
   };
 
   const mockPricingService = {
@@ -93,8 +99,8 @@ describe('BookingsService (Concurrency & Double-Booking Protection)', () => {
     mockPrisma.booking.findFirst.mockResolvedValue(null);
 
     const dto = {
-      startTime: '2026-09-08T18:00:00.000Z',
-      endTime: '2026-09-08T19:00:00.000Z',
+      startTime: futureStart,
+      endTime: futureEnd,
     };
 
     const booking = await service.create('org-101', 'user-101', 'fac-101', dto);
@@ -110,8 +116,8 @@ describe('BookingsService (Concurrency & Double-Booking Protection)', () => {
     });
 
     const dto = {
-      startTime: '2026-09-08T18:00:00.000Z',
-      endTime: '2026-09-08T19:00:00.000Z',
+      startTime: futureStart,
+      endTime: futureEnd,
     };
 
     await expect(
@@ -130,8 +136,8 @@ describe('BookingsService (Concurrency & Double-Booking Protection)', () => {
     mockPrisma.booking.findUnique.mockResolvedValue(existingBooking);
 
     const dto = {
-      startTime: '2026-09-08T18:00:00.000Z',
-      endTime: '2026-09-08T19:00:00.000Z',
+      startTime: futureStart,
+      endTime: futureEnd,
     };
 
     const res = await service.create('org-101', 'user-101', 'fac-101', dto, 'idemp_key_123');

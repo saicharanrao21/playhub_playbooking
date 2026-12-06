@@ -1,5 +1,5 @@
-import { IsEmail, IsNotEmpty, MinLength, IsString, MaxLength } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { IsEmail, IsNotEmpty, MinLength, IsString, MaxLength, IsOptional } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class RegisterDto {
   @ApiProperty({ example: 'user@playhub.com' })
@@ -18,4 +18,10 @@ export class RegisterDto {
   @IsNotEmpty()
   @MaxLength(100)
   fullName: string;
+
+  @ApiPropertyOptional({ example: '+919876543210' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  phoneNumber?: string;
 }

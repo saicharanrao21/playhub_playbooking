@@ -33,6 +33,10 @@ import { ChatModule } from './chat/chat.module';
 import { SearchIntelligenceModule } from './search-intelligence/search-intelligence.module';
 import { SupportModule } from './support/support.module';
 import { AnalyticsModule } from './analytics/analytics.module';
+import { ReviewsModule } from './reviews/reviews.module';
+import { WalletModule } from './wallet/wallet.module';
+import { CustomerModule } from './customer/customer.module';
+import { ConnectorsModule } from './connectors/connectors.module';
 import { MetricsMiddleware } from './observability/metrics.middleware';
 import { HealthController } from './health/health.controller';
 import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
@@ -87,6 +91,10 @@ import { validate } from './common/config/env.validation';
     SearchIntelligenceModule,
     SupportModule,
     AnalyticsModule,
+    ReviewsModule,
+    WalletModule,
+    CustomerModule,
+    ConnectorsModule,
   ],
   controllers: [HealthController],
   providers: [

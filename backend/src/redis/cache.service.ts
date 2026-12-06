@@ -85,11 +85,23 @@ export class CacheService {
       if (!client) return 0;
 
       const formattedPattern = this.redisService.formatKey('cache', pattern);
-      const keys = await client.keys(formattedPattern);
+      let cursor = '0';
+      let deleted = 0;
 
-      if (keys.length === 0) return 0;
+      do {
+        const [nextCursor, keys] = await client.scan(
+          cursor,
+          'MATCH',
+          formattedPattern,
+          'COUNT',
+          200,
+        );
+        cursor = nextCursor;
+        if (keys && keys.length > 0) {
+          deleted += await client.del(...keys);
+        }
+      } while (cursor !== '0');
 
-      const deleted = await client.del(...keys);
       return deleted;
     } catch (e) {
       this.logger.warn(`Cache delPattern failed for pattern [${pattern}]: ${e.message}`);

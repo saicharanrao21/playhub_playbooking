@@ -178,18 +178,50 @@ export class ChatService {
    * Verifies that user is authorized to participate in match chat.
    */
   async validateMatchAccess(userId: string, matchId: string): Promise<boolean> {
-    // Check if matchId is a Booking or Match
+    if (!userId || !matchId) return false;
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, isPlatformAdmin: true, platformRole: true },
+    });
+    if (!user) return false;
+    if (
+      user.isPlatformAdmin ||
+      ['PLATFORM_ADMIN', 'PLAYHUB_SUPER_ADMIN', 'PLAYHUB_ADMIN'].includes(
+        user.platformRole || '',
+      )
+    ) {
+      return true;
+    }
+
+    // 1. Booking owner or facility player with active booking
     const booking = await this.prisma.booking.findFirst({
       where: {
         OR: [{ id: matchId }, { facilityId: matchId }],
         userId,
+        status: { notIn: ['CANCELLED', 'REJECTED'] },
       },
+      select: { id: true },
     });
-
     if (booking) return true;
 
-    // Fallback: Check if user exists in PlayHub system
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    return !!user;
+    // 2. Active staff/owner member of the organization hosting the match conversation
+    const conversation = await this.prisma.matchConversation.findUnique({
+      where: { matchId },
+      select: { organizationId: true },
+    });
+    if (conversation?.organizationId && (this.prisma as any).membership?.findFirst) {
+      const orgMember = await (this.prisma as any).membership.findFirst({
+        where: {
+          userId,
+          organizationId: conversation.organizationId,
+          roles: { some: {} },
+        },
+        select: { id: true },
+      });
+      if (orgMember) return true;
+    }
+
+    return false;
   }
 }

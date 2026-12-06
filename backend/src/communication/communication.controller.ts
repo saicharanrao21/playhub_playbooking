@@ -13,7 +13,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { UserIdentity } from '../common/interfaces/user-identity.interface';
 import { RegisterDeviceDto } from './dto/register-device.dto';
-import { CommunicationChannel, CommunicationCategory } from '@prisma/client';
+import { UpdatePreferenceDto } from './dto/update-preference.dto';
 
 @Controller('communication')
 @UseGuards(JwtAuthGuard)
@@ -38,7 +38,7 @@ export class CommunicationController {
   @Patch('preferences')
   async updatePreference(
     @CurrentUser() user: UserIdentity,
-    @Body() body: { category: CommunicationCategory; channel: CommunicationChannel; isEnabled: boolean }
+    @Body() body: UpdatePreferenceDto,
   ) {
     return this.communicationService.updatePreference(
       user.userId,

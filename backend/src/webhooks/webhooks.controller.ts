@@ -21,9 +21,16 @@ export class WebhooksController {
       req.headers['x-razorpay-signature'] ||
       req.headers['stripe-signature'] ||
       '';
+    const eventIdHeader = req.headers['x-razorpay-event-id'] as string | undefined;
     const rawBody = req.rawBody?.toString();
 
-    return this.webhooksService.receiveWebhook(provider, payload, signature, rawBody);
+    return this.webhooksService.receiveWebhook(
+      provider,
+      payload,
+      signature,
+      rawBody,
+      eventIdHeader,
+    );
   }
 
   @Public()

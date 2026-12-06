@@ -81,7 +81,10 @@ export class BookingsController {
     @CurrentUser() user: UserIdentity,
   ) {
     // If not privileged, enforce ownership check via userId
-    const isPrivileged = user.roles.includes('ADMIN') || user.roles.includes('BUSINESS_OWNER');
+    const isPrivileged =
+      user.isPlatformAdmin ||
+      user.permissions.includes(Permissions.BOOKING_READ) ||
+      user.roles.some((r) => ['ADMIN', 'PLATFORM_ADMIN', 'BUSINESS_OWNER', 'VENUE_MANAGER'].includes(r));
     const userId = isPrivileged ? undefined : user.userId;
     return this.bookingsService.findOne(organizationId, id, userId);
   }
@@ -95,7 +98,10 @@ export class BookingsController {
     @CurrentUser() user: UserIdentity,
   ) {
     // If not privileged, enforce ownership check via userId
-    const isPrivileged = user.roles.includes('ADMIN') || user.roles.includes('BUSINESS_OWNER');
+    const isPrivileged =
+      user.isPlatformAdmin ||
+      user.permissions.includes(Permissions.BOOKING_CANCEL) ||
+      user.roles.some((r) => ['ADMIN', 'PLATFORM_ADMIN', 'BUSINESS_OWNER', 'VENUE_MANAGER'].includes(r));
     const userId = isPrivileged ? undefined : user.userId;
     return this.bookingsService.cancel(organizationId, id, dto.reason, userId);
   }
@@ -109,7 +115,10 @@ export class BookingsController {
     @Body() dto: RescheduleBookingDto,
   ) {
     // If not privileged, enforce ownership check via userId
-    const isPrivileged = user.roles.includes('ADMIN') || user.roles.includes('BUSINESS_OWNER');
+    const isPrivileged =
+      user.isPlatformAdmin ||
+      user.permissions.includes(Permissions.BOOKING_UPDATE) ||
+      user.roles.some((r) => ['ADMIN', 'PLATFORM_ADMIN', 'BUSINESS_OWNER', 'VENUE_MANAGER'].includes(r));
     const userId = isPrivileged ? undefined : user.userId;
 
     return this.bookingsService.reschedule(organizationId, id, dto, userId);

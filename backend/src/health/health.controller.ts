@@ -44,7 +44,7 @@ export class HealthController {
     }
 
     let queueStats = [];
-    if (this.queueService) {
+    if (this.queueService && redisStatus === 'connected') {
       queueStats = await this.queueService.getQueueHealth();
     }
 

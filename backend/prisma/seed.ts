@@ -1,5 +1,6 @@
 import { PrismaClient, AccountStatus, BusinessStatus, VenueStatus, FacilityStatus, OrganizationStatus, KYCStatus, DayOfWeek, BookingStatus } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import { RolePermissionsMap, Roles, RoleType } from '../src/common/constants/roles';
 
 const prisma = new PrismaClient();
 
@@ -58,17 +59,49 @@ async function main() {
     },
   });
 
-  // 6. Partner Membership
-  let partnerRole = await prisma.role.findUnique({ where: { name: 'BUSINESS_OWNER' } });
-  if (!partnerRole) {
-    partnerRole = await prisma.role.create({
-      data: { name: 'BUSINESS_OWNER', description: 'Business Owner' },
+  // 6. Seed RBAC Roles & Permissions and bind Partner Membership
+  const seedRoleWithPermissions = async (roleName: string, permStrings: string[], description: string) => {
+    const permIds: { id: string }[] = [];
+    for (const permStr of permStrings) {
+      const [action, resource] = permStr.split(':');
+      if (!action || !resource) continue;
+      const perm = await prisma.permission.upsert({
+        where: { action_resource: { action, resource } },
+        update: {},
+        create: { action, resource, description: `${action} on ${resource}` },
+      });
+      permIds.push({ id: perm.id });
+    }
+    const existingRole = await prisma.role.findUnique({ where: { name: roleName } });
+    if (existingRole) {
+      return prisma.role.update({
+        where: { id: existingRole.id },
+        data: { permissions: { set: permIds } },
+      });
+    }
+    return prisma.role.create({
+      data: {
+        name: roleName,
+        description,
+        permissions: { connect: permIds },
+      },
     });
-  }
+  };
+
+  const partnerRole = await seedRoleWithPermissions(
+    'BUSINESS_OWNER',
+    RolePermissionsMap[Roles.PARTNER_OWNER],
+    'Business Owner & Partner Administrator',
+  );
+  await seedRoleWithPermissions(Roles.PARTNER_OWNER, RolePermissionsMap[Roles.PARTNER_OWNER], 'Partner Owner');
+  await seedRoleWithPermissions(Roles.PARTNER_MANAGER, RolePermissionsMap[Roles.PARTNER_MANAGER], 'Venue Manager');
+  await seedRoleWithPermissions(Roles.PARTNER_STAFF, RolePermissionsMap[Roles.PARTNER_STAFF], 'Facility Staff');
+  await seedRoleWithPermissions(Roles.CUSTOMER, RolePermissionsMap[Roles.CUSTOMER], 'Customer');
+  await seedRoleWithPermissions(Roles.PLAYHUB_SUPER_ADMIN, RolePermissionsMap[Roles.PLAYHUB_SUPER_ADMIN], 'PlayHub Super Admin');
 
   await prisma.membership.upsert({
     where: { userId_organizationId: { userId: partnerUser.id, organizationId: partnerOrg.id } },
-    update: {},
+    update: { roles: { set: [{ id: partnerRole.id }] } },
     create: {
       userId: partnerUser.id,
       organizationId: partnerOrg.id,
@@ -237,12 +270,18 @@ async function main() {
   // 14. Super Admin Foundation (Phase 58)
   const superAdminUser = await prisma.user.upsert({
     where: { email: 'superadmin@playhub.com' },
-    update: {},
+    update: {
+      isPlatformAdmin: true,
+      platformRole: 'PLAYHUB_SUPER_ADMIN',
+      status: AccountStatus.ACTIVE,
+    },
     create: {
       email: 'superadmin@playhub.com',
       fullName: 'Platform Super Admin',
       passwordHash: passwordHash,
       status: AccountStatus.ACTIVE,
+      isPlatformAdmin: true,
+      platformRole: 'PLAYHUB_SUPER_ADMIN',
       isEmailVerified: true,
     },
   });
@@ -258,16 +297,15 @@ async function main() {
     },
   });
 
-  let platformRole = await prisma.role.findUnique({ where: { name: 'PLATFORM_ADMIN' } });
-  if (!platformRole) {
-    platformRole = await prisma.role.create({
-      data: { name: 'PLATFORM_ADMIN', description: 'Global Platform Administrator' },
-    });
-  }
+  const platformRole = await seedRoleWithPermissions(
+    'PLATFORM_ADMIN',
+    RolePermissionsMap[Roles.PLAYHUB_SUPER_ADMIN],
+    'Global Platform Administrator',
+  );
 
   await prisma.membership.upsert({
     where: { userId_organizationId: { userId: superAdminUser.id, organizationId: platformOrg.id } },
-    update: {},
+    update: { roles: { set: [{ id: platformRole.id }] } },
     create: {
       userId: superAdminUser.id,
       organizationId: platformOrg.id,
@@ -275,7 +313,98 @@ async function main() {
     },
   });
 
-  console.log('Seed Phase 58 completed successfully');
+  // 15. Enterprise Platform Defaults (Feature Flags, Settings, Connectors, Coupons, Membership Plan)
+  const defaultFlags = [
+    { key: 'wallet_payments', name: 'PlayHub Wallet Checkout', description: 'Allow customers to pay via internal wallet', isEnabled: true },
+    { key: 'dynamic_pricing', name: 'Dynamic Peak Pricing', description: 'Time/demand pricing rules engine', isEnabled: true },
+    { key: 'match_chat', name: 'Real-Time Match Chat', description: 'Socket.io match room & arrival alerts', isEnabled: true },
+    { key: 'loyalty_rewards', name: 'Loyalty & Referrals', description: 'Earn & redeem points on bookings', isEnabled: true },
+    { key: 'instant_refunds', name: 'Automated Wallet Refunds', description: 'Instant cancellation refund credit to wallet', isEnabled: true },
+  ];
+  for (const f of defaultFlags) {
+    await prisma.featureFlag.upsert({
+      where: { key: f.key },
+      update: { name: f.name, description: f.description },
+      create: { ...f, rolloutPercentage: 100 },
+    });
+  }
+
+  const defaultSettings = [
+    { key: 'booking.cancellation_window_hours', value: 24, category: 'BOOKING', description: 'Full-refund cutoff hours before slot start', isPublic: true },
+    { key: 'finance.default_commission_pct', value: 12, category: 'FINANCE', description: 'Default platform marketplace commission (%)', isPublic: false },
+    { key: 'finance.tax_rate_pct', value: 18, category: 'FINANCE', description: 'Default GST rate on platform fees (%)', isPublic: false },
+    { key: 'loyalty.earn_rate_per_100', value: 2, category: 'GENERAL', description: 'Loyalty points awarded per Rs 100 spent', isPublic: true },
+  ];
+  for (const s of defaultSettings) {
+    await prisma.platformSetting.upsert({
+      where: { key: s.key },
+      update: {},
+      create: s as any,
+    });
+  }
+
+  const defaultConnectors = [
+    { category: 'PAYMENTS', activeProvider: 'RAZORPAY', fallbackOrder: ['STRIPE', 'WALLET'] },
+    { category: 'EMAIL', activeProvider: 'RESEND', fallbackOrder: ['SENDGRID'] },
+    { category: 'SMS', activeProvider: 'TWILIO', fallbackOrder: ['VONAGE'] },
+    { category: 'WHATSAPP', activeProvider: 'META_CLOUD', fallbackOrder: ['GUPSHUP'] },
+    { category: 'PUSH', activeProvider: 'FIREBASE_FCM', fallbackOrder: ['ONESIGNAL'] },
+    { category: 'STORAGE', activeProvider: 'LOCAL_FS', fallbackOrder: ['AWS_S3', 'CLOUDFLARE_R2'] },
+    { category: 'MAPS', activeProvider: 'OPENSTREETMAP_NOMINATIM', fallbackOrder: ['GOOGLE_MAPS'] },
+    { category: 'ANALYTICS', activeProvider: 'PROMETHEUS', fallbackOrder: ['POSTHOG'] },
+    { category: 'MONITORING', activeProvider: 'SENTRY', fallbackOrder: ['OTEL'] },
+    { category: 'KYC', activeProvider: 'MANUAL_REVIEW', fallbackOrder: ['KARZA'] },
+  ];
+  for (const c of defaultConnectors) {
+    await prisma.connectorConfig.upsert({
+      where: { category: c.category },
+      update: {},
+      create: { ...c, isEnabled: true, healthStatus: 'UNKNOWN' },
+    });
+  }
+
+  await prisma.coupon.upsert({
+    where: { code: 'PLAYFIRST' },
+    update: {},
+    create: {
+      code: 'PLAYFIRST',
+      description: '15% off on your first court booking (up to ₹200)',
+      discountType: 'PERCENTAGE',
+      discountValue: 15,
+      maxDiscountAmount: 200,
+      minBookingAmount: 300,
+      validFrom: new Date('2026-01-01T00:00:00Z'),
+      validTo: new Date('2027-12-31T23:59:59Z'),
+      isActive: true,
+    },
+  });
+
+  await prisma.membershipPlan.upsert({
+    where: { code: 'PLAYHUB_PRO_MONTHLY' },
+    update: {},
+    create: {
+      code: 'PLAYHUB_PRO_MONTHLY',
+      name: 'PlayHub Pro Monthly',
+      description: '10% flat member discount on all partner venues + priority check-in',
+      status: 'ACTIVE',
+      price: 499,
+      currency: 'INR',
+      duration: 1,
+      durationUnit: 'MONTHS',
+      benefits: { discountPercentage: 10, priorityBooking: true },
+    },
+  });
+
+  await prisma.venue.updateMany({
+    where: { slug: 'skyline-gachibowli' },
+    data: {
+      amenities: ['Floodlights', 'FIFA Pro Turf', 'Changing Rooms', 'Drinking Water', 'Parking'],
+      averageRating: 4.8,
+      reviewCount: 1,
+    },
+  });
+
+  console.log('Seed enterprise foundation completed successfully');
 }
 
 main()

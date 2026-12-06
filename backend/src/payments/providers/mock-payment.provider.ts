@@ -19,13 +19,14 @@ export class MockPaymentProvider implements IPaymentProvider {
   }
 
   verifyWebhookSignature(rawBody: string, signature: string): boolean {
-    // In mock, any signature starting with 'valid_' is fine
-    return signature.startsWith('valid_');
+    const sig = (signature || '').toString();
+    // In mock, allow deterministic valid_* test signatures without risking undefined crashes
+    return sig.startsWith('valid_') || sig === 'mock_signature';
   }
 
   async verifyCheckout(data: any, expectedAmountMinorUnits: number): Promise<boolean> {
-     // For mock, we just check the signature pattern
-     return data.signature.startsWith('valid_');
+    const sig = (data?.signature || data?.providerSignature || '').toString();
+    return sig.startsWith('valid_') || sig === 'mock_signature';
   }
 
   async initiateRefund(options: RefundOptions): Promise<RefundResult> {

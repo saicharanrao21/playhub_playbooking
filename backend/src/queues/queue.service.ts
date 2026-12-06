@@ -153,13 +153,19 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
     const stats: QueueHealthStats[] = [];
 
     for (const [name, queue] of this.queues.entries()) {
+      let timer: NodeJS.Timeout | undefined;
       try {
-        const [active, waiting, completed, failed, delayed] = await Promise.all([
-          queue.getActiveCount(),
-          queue.getWaitingCount(),
-          queue.getCompletedCount(),
-          queue.getFailedCount(),
-          queue.getDelayedCount(),
+        const [active, waiting, completed, failed, delayed] = await Promise.race([
+          Promise.all([
+            queue.getActiveCount(),
+            queue.getWaitingCount(),
+            queue.getCompletedCount(),
+            queue.getFailedCount(),
+            queue.getDelayedCount(),
+          ]),
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error('Queue health check timed out')), 1500);
+          }),
         ]);
 
         stats.push({
@@ -179,6 +185,8 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
           failed: 0,
           delayed: 0,
         });
+      } finally {
+        if (timer) clearTimeout(timer);
       }
     }
 

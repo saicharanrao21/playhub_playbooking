@@ -154,6 +154,7 @@ describe('SupportService & Dispute Resolution Engine', () => {
       'org-101',
       'pay-101',
       expect.stringContaining('Venue confirmed closed'),
+      1000,
     );
   });
 

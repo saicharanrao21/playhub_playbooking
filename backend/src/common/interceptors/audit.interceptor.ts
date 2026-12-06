@@ -79,15 +79,53 @@ export class AuditInterceptor implements NestInterceptor {
     }
   }
 
-  private _sanitize(obj: any) {
+  private _sanitize(obj: any, seen = new WeakSet()): any {
     if (!obj || typeof obj !== 'object') return obj;
-    const sensitiveFields = [
-      'password', 'passwordHash', 'token', 'refreshToken', 'accessToken',
-      'secret', 'key', 'signature', 'cvv', 'cardNumber'
-    ];
-    sensitiveFields.forEach(field => {
-      if (field in obj) obj[field] = '[REDACTED]';
-    });
+    if (seen.has(obj)) return '[CIRCULAR]';
+    seen.add(obj);
+
+    if (Array.isArray(obj)) {
+      return obj.map((item) => this._sanitize(item, seen));
+    }
+
+    const sensitiveFields = new Set([
+      'password',
+      'passwordhash',
+      'currentpassword',
+      'newpassword',
+      'token',
+      'refreshtoken',
+      'accesstoken',
+      'secret',
+      'secretkey',
+      'apisecret',
+      'apikey',
+      'key',
+      'signature',
+      'cvv',
+      'cardnumber',
+      'pannumber',
+      'accountnumber',
+      'bankaccountdetails',
+      'qrsecret',
+      'webhooksecret',
+      'credentials',
+      'codehash',
+    ]);
+
+    for (const key of Object.keys(obj)) {
+      const normalized = key.toLowerCase();
+      if (
+        sensitiveFields.has(normalized) ||
+        normalized.includes('password') ||
+        normalized.includes('secret') ||
+        normalized.endsWith('token')
+      ) {
+        obj[key] = '[REDACTED]';
+      } else if (obj[key] && typeof obj[key] === 'object') {
+        obj[key] = this._sanitize(obj[key], seen);
+      }
+    }
     return obj;
   }
 }

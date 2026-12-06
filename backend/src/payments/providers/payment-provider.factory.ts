@@ -1,4 +1,9 @@
-import { Injectable, BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  ForbiddenException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { IPaymentProvider } from '../interfaces/payment-provider.interface';
 import { RazorpayPaymentProvider } from './razorpay-payment.provider';
@@ -27,6 +32,22 @@ export class PaymentProviderFactory {
         return this.stripeProvider;
       case PaymentProvider.MOCK:
         return this.mockProvider;
+      case PaymentProvider.CASHFREE:
+        throw new ServiceUnavailableException(
+          'Cashfree gateway requires CASHFREE_APP_ID and CASHFREE_SECRET_KEY connector credentials.',
+        );
+      case PaymentProvider.PAYTM:
+        throw new ServiceUnavailableException(
+          'Paytm gateway requires PAYTM_MID and PAYTM_MERCHANT_KEY connector credentials.',
+        );
+      case PaymentProvider.PAYU:
+        throw new ServiceUnavailableException(
+          'PayU gateway requires PAYU_MERCHANT_KEY and PAYU_MERCHANT_SALT connector credentials.',
+        );
+      case PaymentProvider.WALLET:
+        throw new BadRequestException(
+          'Wallet payments settle directly through WalletService rather than an external checkout order.',
+        );
       default:
         throw new BadRequestException(`Unsupported payment provider: ${type}`);
     }

@@ -43,18 +43,33 @@ export class PayoutService {
       throw new BadRequestException('Settlement bank details (Account number, IFSC) are incomplete');
     }
 
-    // 3. Verify Available Balance
-    const summary = await this.financeService.getPartnerFinancialSummary(organizationId);
-    if (amount > summary.availableBalance) {
-      throw new BadRequestException(
-        `Requested payout amount (₹${amount}) exceeds available payable balance (₹${summary.availableBalance})`,
-      );
-    }
-
-    // 4. Create Payout + FinancialTransaction + Ledger Entry in transaction
     const idempotencyKey = `payout_${organizationId}_${Date.now()}`;
+    const activeProvider = process.env.PAYOUT_PROVIDER || 'BANK_TRANSFER';
 
+    // 3 & 4. Verify balance AND create Payout + Ledger atomically inside Serializable tx
     return this.prisma.$transaction(async (tx) => {
+      const [payableAgg, activePayouts] = await Promise.all([
+        tx.ledgerEntry.aggregate({
+          where: { organizationId, account: 'PARTNER_PAYABLE' },
+          _sum: { credit: true, debit: true },
+        }),
+        tx.payout.aggregate({
+          where: { organizationId, status: { in: [PayoutStatus.PENDING, PayoutStatus.PROCESSING] } },
+          _sum: { amount: true },
+        }),
+      ]);
+
+      const availableBalance =
+        Number(payableAgg._sum.credit || 0) -
+        Number(payableAgg._sum.debit || 0) -
+        Number(activePayouts._sum.amount || 0);
+
+      if (amount > availableBalance) {
+        throw new BadRequestException(
+          `Requested payout amount (₹${amount}) exceeds available payable balance (₹${availableBalance})`,
+        );
+      }
+
       const payout = await tx.payout.create({
         data: {
           organizationId,
@@ -62,7 +77,7 @@ export class PayoutService {
           amount: new Decimal(amount),
           currency: 'INR',
           status: PayoutStatus.PROCESSING,
-          provider: 'MOCK',
+          provider: activeProvider,
           initiatedAt: new Date(),
           metadata: { requestedById },
         },
@@ -110,12 +125,12 @@ export class PayoutService {
         action: 'finance:payout_initiated',
         resource: 'payout',
         resourceId: payout.id,
-        payload: { amount, settlementId },
+        payload: { amount, settlementId, availableBalanceBefore: availableBalance },
         status: 'success',
       });
 
       return payout;
-    });
+    }, { isolationLevel: 'Serializable' });
   }
 
   async completePayout(payoutId: string, providerReference: string, adminId?: string) {

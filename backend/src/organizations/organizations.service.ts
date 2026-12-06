@@ -3,8 +3,11 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaService } from '../prisma/prisma.service';
 import { UpdateOrganizationDto } from './dto/update-organization.dto';
 import { OnboardPartnerDto } from './dto/onboard-partner.dto';
+import { InviteMemberDto, UpdateMemberRoleDto } from './dto/manage-member.dto';
 import { BookingStatus, BusinessStatus, OrganizationStatus, KYCStatus } from '@prisma/client';
 import { Events } from '../common/constants/events';
+import { SAFE_USER_SELECT } from '../common/constants/safe-selects';
+import { RolePermissionsMap, Roles, RoleType } from '../common/constants/roles';
 
 @Injectable()
 export class OrganizationsService {
@@ -16,6 +19,13 @@ export class OrganizationsService {
   async findAll(filters: { skip?: number; take?: number }) {
     const [items, total] = await Promise.all([
       this.prisma.organization.findMany({
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          status: true,
+          createdAt: true,
+        },
         skip: filters.skip,
         take: filters.take,
       }),
@@ -99,21 +109,8 @@ export class OrganizationsService {
         },
       });
 
-      // 2. Resolve Role (BUSINESS_OWNER or ADMIN)
-      let ownerRole = await tx.role.findFirst({
-        where: {
-          name: { in: ['BUSINESS_OWNER', 'PARTNER_OWNER', 'ADMIN'] },
-        },
-      });
-
-      if (!ownerRole) {
-        ownerRole = await tx.role.create({
-          data: {
-            name: 'BUSINESS_OWNER',
-            description: 'Business Owner & Partner Administrator',
-          },
-        });
-      }
+      // 2. Resolve Role with full permissions
+      let ownerRole = await this._ensureRoleWithPermissions('BUSINESS_OWNER', tx);
 
       // 3. Create Membership
       const membership = await tx.membership.create({
@@ -197,8 +194,182 @@ export class OrganizationsService {
   async getMembers(organizationId: string) {
     return this.prisma.membership.findMany({
       where: { organizationId },
-      include: { user: true },
+      include: {
+        user: { select: SAFE_USER_SELECT },
+        roles: { include: { permissions: true } },
+      },
+      orderBy: { createdAt: 'desc' },
     });
+  }
+
+  async inviteMember(organizationId: string, dto: InviteMemberDto) {
+    const normalizedEmail = dto.email.trim().toLowerCase();
+    const user = await this.prisma.user.findUnique({ where: { email: normalizedEmail } });
+    if (!user) {
+      throw new NotFoundException(`No PlayHub user found with email ${normalizedEmail}. Ask them to register first.`);
+    }
+
+    const role = await this._ensureRoleWithPermissions(dto.roleName);
+    const existing = await this.prisma.membership.findUnique({
+      where: { userId_organizationId: { userId: user.id, organizationId } },
+    });
+
+    if (existing) {
+      return this.prisma.membership.update({
+        where: { id: existing.id },
+        data: {
+          roles: { set: [{ id: role.id }] },
+        },
+        include: { user: { select: SAFE_USER_SELECT }, roles: true },
+      });
+    }
+
+    return this.prisma.membership.create({
+      data: {
+        userId: user.id,
+        organizationId,
+        roles: { connect: { id: role.id } },
+      },
+      include: { user: { select: SAFE_USER_SELECT }, roles: true },
+    });
+  }
+
+  async updateMemberRole(organizationId: string, membershipId: string, dto: UpdateMemberRoleDto) {
+    const existing = await this.prisma.membership.findFirst({
+      where: { id: membershipId, organizationId },
+    });
+    if (!existing) {
+      throw new NotFoundException('Organization member not found');
+    }
+
+    let roleConnect: { id: string } | undefined;
+    if (dto.roleName) {
+      roleConnect = await this._ensureRoleWithPermissions(dto.roleName);
+    }
+
+    return this.prisma.membership.update({
+      where: { id: membershipId },
+      data: {
+        ...(roleConnect ? { roles: { set: [{ id: roleConnect.id }] } } : {}),
+      },
+      include: { user: { select: SAFE_USER_SELECT }, roles: true },
+    });
+  }
+
+  async removeMember(organizationId: string, membershipId: string) {
+    const existing = await this.prisma.membership.findFirst({
+      where: { id: membershipId, organizationId },
+    });
+    if (!existing) {
+      throw new NotFoundException('Organization member not found');
+    }
+
+    return this.prisma.membership.delete({
+      where: { id: membershipId },
+    });
+  }
+
+  async getSettings(organizationId: string) {
+    const org = await this.prisma.organization.findUnique({
+      where: { id: organizationId },
+      select: {
+        id: true,
+        name: true,
+        accountHolderName: true,
+        bankName: true,
+        ifscCode: true,
+        kycStatus: true,
+        status: true,
+      },
+    });
+    if (!org) throw new NotFoundException('Organization not found');
+    const saved = await this.prisma.platformSetting.findUnique({
+      where: { key: `org:${organizationId}:settings` },
+    });
+    return {
+      organizationId,
+      settings: (saved?.value as Record<string, any>) || {
+        autoAcceptBookings: true,
+        cancellationWindowHours: 24,
+        notifyOnBooking: true,
+      },
+    };
+  }
+
+  async updateSettings(organizationId: string, userId: string, settings: Record<string, any>) {
+    const key = `org:${organizationId}:settings`;
+    const record = await this.prisma.platformSetting.upsert({
+      where: { key },
+      update: { value: settings as any, updatedById: userId },
+      create: {
+        key,
+        value: settings as any,
+        category: 'ORGANIZATION',
+        description: `Settings for organization ${organizationId}`,
+        updatedById: userId,
+      },
+    });
+    return { organizationId, settings: record.value };
+  }
+
+  private _resolveRolePermissions(roleName: string): string[] {
+    const aliasMap: Record<string, RoleType> = {
+      BUSINESS_OWNER: Roles.PARTNER_OWNER,
+      VENUE_MANAGER: Roles.PARTNER_MANAGER,
+      STAFF: Roles.PARTNER_STAFF,
+      ADMIN: Roles.PLAYHUB_ADMIN,
+      PLATFORM_ADMIN: Roles.PLAYHUB_SUPER_ADMIN,
+    };
+    const key = (aliasMap[roleName] || roleName) as RoleType;
+    return RolePermissionsMap[key] || [];
+  }
+
+  private async _ensureRoleWithPermissions(roleName: string, tx?: any) {
+    const client = tx || this.prisma;
+    let role = await client.role.findFirst({ where: { name: roleName }, include: { permissions: true } });
+    const expectedPerms = this._resolveRolePermissions(roleName);
+
+    if (!role) {
+      const permIds: { id: string }[] = [];
+      for (const permStr of expectedPerms) {
+        const [action, resource] = permStr.split(':');
+        if (!action || !resource) continue;
+        const p = await client.permission.upsert({
+          where: { action_resource: { action, resource } },
+          update: {},
+          create: { action, resource, description: `${action} on ${resource}` },
+        });
+        permIds.push({ id: p.id });
+      }
+
+      role = await client.role.create({
+        data: {
+          name: roleName,
+          description: `${roleName} role`,
+          permissions: { connect: permIds },
+        },
+        include: { permissions: true },
+      });
+    } else if ((!role.permissions || role.permissions.length === 0) && expectedPerms.length > 0) {
+      const permIds: { id: string }[] = [];
+      for (const permStr of expectedPerms) {
+        const [action, resource] = permStr.split(':');
+        if (!action || !resource) continue;
+        const p = await client.permission.upsert({
+          where: { action_resource: { action, resource } },
+          update: {},
+          create: { action, resource, description: `${action} on ${resource}` },
+        });
+        permIds.push({ id: p.id });
+      }
+      role = await client.role.update({
+        where: { id: role.id },
+        data: { permissions: { connect: permIds } },
+        include: { permissions: true },
+      });
+    }
+
+    return role;
   }
 
   async getMembership(userId: string, organizationId: string) {

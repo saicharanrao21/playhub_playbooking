@@ -150,9 +150,8 @@ export class BookingsService {
 
       // We'll reuse the logic from AvailabilityService but more simply for the requested interval.
       // But getAvailability already did all the heavy lifting.
-      if (!isAvailable && availability.slots.length > 0) {
-         // Deep check if it fits in ANY available space
-         // This is a bit redundant but safe.
+      if (!isAvailable && (availability.slots.length > 0 || (availability as any).status === 'CLOSED')) {
+        throw new BadRequestException('Selected time slot is unavailable or outside operating hours');
       }
 
       // 3. Create Booking - Start as PENDING (awaiting payment confirmation)

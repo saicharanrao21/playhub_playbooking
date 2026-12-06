@@ -6,6 +6,7 @@ import {
   Body,
   Query,
   UseGuards,
+  ForbiddenException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { ChatService } from './chat.service';
@@ -23,10 +24,15 @@ export class ChatController {
   @Get('messages')
   @ApiOperation({ summary: 'Get paginated chat message history for match/booking' })
   async getMessages(
+    @CurrentUser() user: UserIdentity,
     @Param('matchId') matchId: string,
     @Query('skip') skip?: number,
     @Query('take') take?: number,
   ) {
+    const allowed = await this.chatService.validateMatchAccess(user.userId, matchId);
+    if (!allowed) {
+      throw new ForbiddenException('You do not have access to this match conversation');
+    }
     return this.chatService.getConversationMessages(matchId, Number(skip || 0), Number(take || 50));
   }
 
@@ -37,6 +43,10 @@ export class ChatController {
     @Param('matchId') matchId: string,
     @Body('notes') notes?: string,
   ) {
+    const allowed = await this.chatService.validateMatchAccess(user.userId, matchId);
+    if (!allowed) {
+      throw new ForbiddenException('You do not have access to this match conversation');
+    }
     return this.chatService.registerCourtArrival(user.userId, matchId, notes);
   }
 }

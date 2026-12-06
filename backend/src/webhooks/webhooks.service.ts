@@ -14,6 +14,7 @@ import { Events } from '../common/constants/events';
 import { PaymentProvider, PaymentStatus, BookingStatus, Prisma } from '@prisma/client';
 import { WebhookStatus } from './webhooks.types';
 import { MetricsService } from '../observability/metrics.service';
+import { LoyaltyService } from '../loyalty/loyalty.service';
 import { Optional } from '@nestjs/common';
 
 @Injectable()
@@ -28,6 +29,7 @@ export class WebhooksService {
     private readonly auditService: AuditService,
     private readonly eventEmitter: EventEmitter2,
     @Optional() private readonly metricsService?: MetricsService,
+    @Optional() private readonly loyaltyService?: LoyaltyService,
   ) {}
 
   /**
@@ -41,6 +43,7 @@ export class WebhooksService {
     payload: any,
     signature: string,
     rawBody?: string,
+    eventIdHeader?: string,
   ) {
     const pType = providerType.toUpperCase() as PaymentProvider;
     this.logger.log(`Receiving ${pType} webhook event`);
@@ -62,8 +65,10 @@ export class WebhooksService {
     }
 
     const providerEventId =
+      eventIdHeader ||
       payload.id ||
       payload.event_id ||
+      payload.payload?.payment?.entity?.id ||
       `evt_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
     const eventType = payload.event || payload.type || 'unknown.event';
 
@@ -302,6 +307,22 @@ export class WebhooksService {
         facilityName: 'facility',
         startTime: payment.booking.startTime,
       });
+
+      if (this.loyaltyService) {
+        const earnedPoints = Math.max(1, Math.floor(Number(payment.amount) / 100));
+        await this.loyaltyService
+          .earnPoints(
+            payment.booking.userId,
+            earnedPoints,
+            'BOOKING',
+            payment.bookingId,
+            `earn_booking_${payment.bookingId}`,
+          )
+          .catch((e) => this.logger.warn(`Loyalty earnPoints skipped: ${e.message}`));
+        await this.loyaltyService
+          .qualifyReferral(payment.booking.userId, payment.bookingId, Number(payment.amount))
+          .catch((e) => this.logger.warn(`Referral qualification skipped: ${e.message}`));
+      }
     }
 
     await this.auditService.record({

@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { BusinessStatus, BookingStatus, KYCStatus, OrganizationStatus } from '@prisma/client';
 import { AuditService } from '../common/services/audit.service';
 import { ReviewPartnerDto } from './dto/review-partner.dto';
+import { SAFE_USER_SELECT } from '../common/constants/safe-selects';
 import { VenuesService } from '../venues/venues.service';
 import { QueueService } from '../queues/queue.service';
 
@@ -48,7 +49,7 @@ export class AdminService {
         include: {
           businesses: true,
           memberships: {
-            include: { user: true },
+            include: { user: { select: SAFE_USER_SELECT } },
             take: 1, // Usually the owner
           },
         },
@@ -74,7 +75,7 @@ export class AdminService {
         businesses: {
           include: { venues: { include: { facilities: true } } },
         },
-        memberships: { include: { user: true, roles: true } },
+        memberships: { include: { user: { select: SAFE_USER_SELECT }, roles: true } },
         financialTransactions: { take: 5, orderBy: { createdAt: 'desc' } },
         auditLogs: { take: 10, orderBy: { createdAt: 'desc' } },
       },
@@ -143,7 +144,7 @@ export class AdminService {
   async getAuditLogs(filters: { skip?: number; take?: number }) {
     const [items, total] = await Promise.all([
       this.prisma.auditLog.findMany({
-        include: { user: true, organization: true },
+        include: { user: { select: SAFE_USER_SELECT }, organization: true },
         orderBy: { createdAt: 'desc' },
         skip: filters.skip,
         take: filters.take,

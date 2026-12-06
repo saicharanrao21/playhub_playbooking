@@ -75,7 +75,7 @@ export class AvailabilityService {
     });
 
     if (availableIntervals.length === 0) {
-      return { facilityId, date: dateStr, timezone, slots: [] };
+      return { facilityId, date: dateStr, timezone, status: 'CLOSED', slots: [] };
     }
 
     availableIntervals = TimeInterval.merge(availableIntervals);
@@ -108,15 +108,17 @@ export class AvailabilityService {
 
     const subtractIntervals: TimeInterval[] = [];
 
-    // Recurring blocks
+    // Recurring blocks (convert stored timestamps into venue local timezone hours/minutes)
     for (const b of blocks.filter(x => x.isRecurring)) {
+      const localStart = DateTime.fromJSDate(b.startTime, { zone: timezone });
+      const localEnd = DateTime.fromJSDate(b.endTime, { zone: timezone });
       const bStart = date.set({
-        hour: b.startTime.getUTCHours(),
-        minute: b.startTime.getUTCMinutes(),
+        hour: localStart.hour,
+        minute: localStart.minute,
       });
       let bEnd = date.set({
-        hour: b.endTime.getUTCHours(),
-        minute: b.endTime.getUTCMinutes(),
+        hour: localEnd.hour,
+        minute: localEnd.minute,
       });
       if (bEnd <= bStart) bEnd = bEnd.plus({ days: 1 });
       subtractIntervals.push(new TimeInterval(bStart, bEnd));

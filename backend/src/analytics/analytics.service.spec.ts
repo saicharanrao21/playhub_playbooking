@@ -42,6 +42,7 @@ describe('AnalyticsService & Enterprise Reporting Engine', () => {
   };
 
   const mockStorage = {
+    upload: jest.fn().mockResolvedValue('https://cdn.playhub.app/report.pdf'),
     getPublicUrl: jest.fn().mockReturnValue('https://cdn.playhub.app/report.pdf'),
     createPresignedDownload: jest.fn().mockResolvedValue({
       downloadUrl: 'https://s3.amazonaws.com/report_download.pdf',
@@ -130,6 +131,7 @@ describe('AnalyticsService & Enterprise Reporting Engine', () => {
 
     await reportsService.processPdfReportJob('job-101');
 
+    expect(mockStorage.upload).toHaveBeenCalled();
     expect(mockStorage.createPresignedDownload).toHaveBeenCalled();
     expect(mockPrisma.reportJob.update).toHaveBeenCalledWith(
       expect.objectContaining({

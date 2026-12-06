@@ -87,6 +87,16 @@ export class MembershipsService {
       expiryDate.setMonth(expiryDate.getMonth() + plan.duration);
     }
 
+    if (Number(plan.price) > 0) {
+      if (!paymentId) {
+        throw new BadRequestException('A captured paymentId is required to activate a paid membership plan');
+      }
+      const payment = await this.prisma.payment.findUnique({ where: { id: paymentId } });
+      if (!payment || payment.status !== 'CAPTURED' || Number(payment.amount) < Number(plan.price)) {
+        throw new BadRequestException('Payment is missing, uncaptured, or does not cover the membership price');
+      }
+    }
+
     return this.prisma.customerMembership.create({
       data: {
         userId,

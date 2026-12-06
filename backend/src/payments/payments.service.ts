@@ -423,7 +423,12 @@ export class PaymentsService {
       return payment;
   }
 
-  async initiateRefund(organizationId: string, paymentId: string, reason?: string) {
+  async initiateRefund(
+    organizationId: string,
+    paymentId: string,
+    reason?: string,
+    amountMajor?: number,
+  ) {
     const payment = await this.prisma.payment.findFirst({
       where: { id: paymentId, organizationId },
       include: { booking: true }
@@ -437,6 +442,15 @@ export class PaymentsService {
       throw new BadRequestException(`Only captured payments can be refunded. Current status: ${payment.status}`);
     }
 
+    const originalAmount = Number(payment.amount);
+    const refundMajor = amountMajor !== undefined ? Number(amountMajor) : originalAmount;
+    if (refundMajor <= 0 || refundMajor > originalAmount) {
+      throw new BadRequestException(
+        `Invalid refund amount (${refundMajor}). Must be > 0 and <= ${originalAmount}`,
+      );
+    }
+
+    const refundMinorUnits = Math.round(refundMajor * 100);
     const provider = this.providerFactory.getProvider(payment.provider);
 
     const updatedPayment = await this.prisma.$transaction(async (tx) => {
@@ -448,7 +462,7 @@ export class PaymentsService {
       try {
         const refundResult = await provider.initiateRefund({
           paymentId: payment.providerPaymentId || payment.providerOrderId!,
-          amount: Number(payment.amount),
+          amount: refundMinorUnits,
           notes: { reason: reason || 'User requested', bookingId: payment.bookingId }
         });
 
@@ -460,6 +474,8 @@ export class PaymentsService {
               ...(payment.metadata as any || {}),
               refundId: refundResult.id,
               refundStatus: refundResult.status,
+              refundedAmount: refundMajor,
+              isPartialRefund: refundMajor < originalAmount,
             }
           }
         });
@@ -474,7 +490,7 @@ export class PaymentsService {
         paymentId: updatedPayment.id,
         bookingId: updatedPayment.bookingId,
         organizationId: updatedPayment.organizationId,
-        amount: updatedPayment.amount,
+        amount: refundMajor,
       });
       return updatedPayment;
     }
