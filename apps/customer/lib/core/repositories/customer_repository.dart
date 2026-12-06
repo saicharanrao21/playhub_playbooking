@@ -277,8 +277,8 @@ class CustomerRepository {
 
   Future<void> createDispute(String bookingId, String reason, String description) async {
     await _client.post(
-      ApiEndpoints.disputes,
-      data: {'bookingId': bookingId, 'reason': reason, 'description': description},
+      ApiEndpoints.bookingDisputes(bookingId.trim()),
+      data: {'bookingId': bookingId.trim(), 'reason': reason, 'description': description},
     );
   }
 

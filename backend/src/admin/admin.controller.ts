@@ -7,6 +7,7 @@ import { ReviewPartnerDto } from './dto/review-partner.dto';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { UserIdentity } from '../common/interfaces/user-identity.interface';
 import { PaginationDto } from '../common/dto/pagination.dto';
+import { AdminPartnersQueryDto } from '../common/dto/paginated-filter.dto';
 import { KYCStatus, OrganizationStatus } from '@prisma/client';
 
 @ApiTags('admin')
@@ -26,16 +27,12 @@ export class AdminController {
   @ApiOperation({ summary: 'List partner organizations with filtering' })
   @ApiQuery({ name: 'kycStatus', enum: KYCStatus, required: false })
   @ApiQuery({ name: 'status', enum: OrganizationStatus, required: false })
-  getPartners(
-    @Query() pagination: PaginationDto,
-    @Query('kycStatus') kycStatus?: KYCStatus,
-    @Query('status') status?: OrganizationStatus,
-  ) {
+  getPartners(@Query() query: AdminPartnersQueryDto) {
     return this.adminService.getPartners({
-      kycStatus,
-      status,
-      skip: pagination.skip,
-      take: pagination.limit,
+      kycStatus: query.kycStatus,
+      status: query.status,
+      skip: query.skip,
+      take: query.limit,
     });
   }
 

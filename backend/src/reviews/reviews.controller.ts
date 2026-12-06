@@ -8,6 +8,7 @@ import { PlatformAdminGuard } from '../common/guards/platform-admin.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { UserIdentity } from '../common/interfaces/user-identity.interface';
 import { PaginationDto } from '../common/dto/pagination.dto';
+import { StatusStringPaginationDto } from '../common/dto/paginated-filter.dto';
 
 @ApiTags('reviews')
 @Controller()
@@ -41,11 +42,8 @@ export class ReviewsController {
   @ApiBearerAuth()
   @ApiQuery({ name: 'status', required: false })
   @ApiOperation({ summary: 'List all customer reviews for moderation' })
-  listAdminReviews(
-    @Query() pagination: PaginationDto,
-    @Query('status') status?: string,
-  ) {
-    return this.reviewsService.listAdminReviews(status, pagination.skip, pagination.limit);
+  listAdminReviews(@Query() query: StatusStringPaginationDto) {
+    return this.reviewsService.listAdminReviews(query.status, query.skip, query.limit);
   }
 
   @Patch('admin/reviews/:id/moderate')

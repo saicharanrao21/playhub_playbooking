@@ -240,6 +240,30 @@ export class DisputesService {
     return updatedDispute;
   }
 
+  private async _listDisputes(where: any, skip?: number, take?: number) {
+    const [items, total] = await Promise.all([
+      this.prisma.dispute.findMany({
+        where,
+        include: {
+          customer: { select: { id: true, fullName: true, email: true } },
+          booking: { include: { facility: { include: { venue: true } } } },
+          organization: true,
+          ticket: true,
+        },
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take,
+      }),
+      this.prisma.dispute.count({ where }),
+    ]);
+
+    return { items, total };
+  }
+
+  async getCustomerDisputes(customerId: string, skip = 0, take = 20) {
+    return this._listDisputes({ customerId }, skip, take);
+  }
+
   async getAdminDisputeQueue(filters: {
     status?: string;
     organizationId?: string;
@@ -251,22 +275,6 @@ export class DisputesService {
       ...(filters.organizationId ? { organizationId: filters.organizationId } : {}),
     };
 
-    const [items, total] = await Promise.all([
-      this.prisma.dispute.findMany({
-        where,
-        include: {
-          customer: { select: { id: true, fullName: true, email: true } },
-          booking: { include: { facility: { include: { venue: true } } } },
-          organization: true,
-          ticket: true,
-        },
-        orderBy: { createdAt: 'desc' },
-        skip: filters.skip,
-        take: filters.take,
-      }),
-      this.prisma.dispute.count({ where }),
-    ]);
-
-    return { items, total };
+    return this._listDisputes(where, filters.skip, filters.take);
   }
 }

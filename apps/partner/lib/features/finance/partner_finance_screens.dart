@@ -526,13 +526,15 @@ class _PartnerAnalyticsScreenState extends ConsumerState<PartnerAnalyticsScreen>
               children: [
                 PlayHubMetricCard(
                   title: '30-Day Gross Revenue',
-                  value: PlayHubFormatters.currency(PlayHubFormatters.toDouble(_data['grossRevenue'])),
+                  value: PlayHubFormatters.currency(
+                    PlayHubFormatters.toDouble(_data['revenue']?['grossRevenue'] ?? _data['grossRevenue']),
+                  ),
                   icon: Icons.trending_up_rounded,
                 ),
                 const SizedBox(height: 12),
                 PlayHubMetricCard(
                   title: 'Bookings Completed',
-                  value: '${_data['totalBookings'] ?? 0}',
+                  value: '${_data['bookings']?['totalBookings'] ?? _data['totalBookings'] ?? 0}',
                   icon: Icons.bar_chart_rounded,
                   accentColor: PlayHubColors.partnerAccentBright,
                 ),

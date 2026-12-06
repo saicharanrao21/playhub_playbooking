@@ -5,7 +5,7 @@ import { CreateFacilityDto } from './dto/create-facility.dto';
 import { UpdateFacilityDto } from './dto/update-facility.dto';
 import { CreateBlockDto } from './dto/create-block.dto';
 import { CreatePricingRuleDto } from './dto/create-pricing-rule.dto';
-import { PaginationDto } from '../common/dto/pagination.dto';
+import { OrgFacilitiesQueryDto } from '../common/dto/paginated-filter.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { OrganizationGuard } from '../common/guards/organization.guard';
 import { RequirePermission } from '../common/decorators/require-permission.decorator';
@@ -37,12 +37,11 @@ export class FacilitiesController {
   @ApiOperation({ summary: 'List all facilities for a venue' })
   async findAll(
     @OrganizationContext() organizationId: string,
-    @Query('venueId') venueId: string,
-    @Query() pagination: PaginationDto,
+    @Query() query: OrgFacilitiesQueryDto,
   ) {
-    return this.facilitiesService.findAll(organizationId, venueId, {
-      skip: pagination.skip,
-      take: pagination.limit,
+    return this.facilitiesService.findAll(organizationId, query.venueId, {
+      skip: query.skip,
+      take: query.limit,
     });
   }
 

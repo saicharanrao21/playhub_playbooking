@@ -17,6 +17,12 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Public } from '../common/decorators/public.decorator';
 import { UserIdentity } from '../common/interfaces/user-identity.interface';
 import { PaginationDto } from '../common/dto/pagination.dto';
+import {
+  AdminBookingsQueryDto,
+  AdminPaymentsQueryDto,
+  AdminUsersQueryDto,
+  AdminVenuesQueryDto,
+} from '../common/dto/paginated-filter.dto';
 import { AccountStatus, BookingStatus, PaymentStatus, VenueStatus } from '@prisma/client';
 import { AdminEnterpriseService } from './admin-enterprise.service';
 import {
@@ -43,18 +49,13 @@ export class AdminEnterpriseController {
   @ApiOperation({ summary: 'List platform users and customers' })
   @ApiQuery({ name: 'q', required: false })
   @ApiQuery({ name: 'status', enum: AccountStatus, required: false })
-  listUsers(
-    @Query() pagination: PaginationDto,
-    @Query('q') q?: string,
-    @Query('status') status?: AccountStatus,
-    @Query('role') role?: string,
-  ) {
+  listUsers(@Query() query: AdminUsersQueryDto) {
     return this.service.listUsers({
-      q,
-      status,
-      role,
-      skip: pagination.skip,
-      take: pagination.limit,
+      q: query.q,
+      status: query.status,
+      role: query.role,
+      skip: query.skip,
+      take: query.limit,
     });
   }
 
@@ -86,18 +87,13 @@ export class AdminEnterpriseController {
 
   @Get('venues')
   @ApiOperation({ summary: 'List all platform venues across partner organizations' })
-  listVenues(
-    @Query() pagination: PaginationDto,
-    @Query('status') status?: VenueStatus,
-    @Query('cityId') cityId?: string,
-    @Query('q') q?: string,
-  ) {
+  listVenues(@Query() query: AdminVenuesQueryDto) {
     return this.service.listVenues({
-      status,
-      cityId,
-      q,
-      skip: pagination.skip,
-      take: pagination.limit,
+      status: query.status,
+      cityId: query.cityId,
+      q: query.q,
+      skip: query.skip,
+      take: query.limit,
     });
   }
 
@@ -113,18 +109,13 @@ export class AdminEnterpriseController {
 
   @Get('bookings')
   @ApiOperation({ summary: 'List global platform bookings' })
-  listBookings(
-    @Query() pagination: PaginationDto,
-    @Query('status') status?: BookingStatus,
-    @Query('organizationId') organizationId?: string,
-    @Query('q') q?: string,
-  ) {
+  listBookings(@Query() query: AdminBookingsQueryDto) {
     return this.service.listBookings({
-      status,
-      organizationId,
-      q,
-      skip: pagination.skip,
-      take: pagination.limit,
+      status: query.status,
+      organizationId: query.organizationId,
+      q: query.q,
+      skip: query.skip,
+      take: query.limit,
     });
   }
 
@@ -140,16 +131,12 @@ export class AdminEnterpriseController {
 
   @Get('payments')
   @ApiOperation({ summary: 'List global payment records' })
-  listPayments(
-    @Query() pagination: PaginationDto,
-    @Query('status') status?: PaymentStatus,
-    @Query('organizationId') organizationId?: string,
-  ) {
+  listPayments(@Query() query: AdminPaymentsQueryDto) {
     return this.service.listPayments({
-      status,
-      organizationId,
-      skip: pagination.skip,
-      take: pagination.limit,
+      status: query.status,
+      organizationId: query.organizationId,
+      skip: query.skip,
+      take: query.limit,
     });
   }
 

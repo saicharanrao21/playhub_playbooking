@@ -54,6 +54,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           _walletBalance = w.balance;
           _loyaltyPoints = l.pointsBalance;
           _availableCoupons = c;
+          if (w.balance >= _payableTotal && _payableTotal > 0) {
+            _useWallet = true;
+          }
         });
       }
     } catch (_) {}

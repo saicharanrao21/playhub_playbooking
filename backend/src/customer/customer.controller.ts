@@ -25,6 +25,7 @@ import { Public } from '../common/decorators/public.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { UserIdentity } from '../common/interfaces/user-identity.interface';
 import { PaginationDto } from '../common/dto/pagination.dto';
+import { CustomerBookingsQueryDto } from '../common/dto/paginated-filter.dto';
 import { BookingStatus } from '@prisma/client';
 
 @ApiTags('customer')
@@ -108,14 +109,13 @@ export class CustomerController {
   @ApiQuery({ name: 'status', enum: BookingStatus, required: false })
   listMyBookings(
     @CurrentUser() user: UserIdentity,
-    @Query() pagination: PaginationDto,
-    @Query('status') status?: BookingStatus,
+    @Query() query: CustomerBookingsQueryDto,
   ) {
     return this.customerService.listCustomerBookings(
       user.userId,
-      pagination.skip,
-      pagination.limit,
-      status,
+      query.skip,
+      query.limit,
+      query.status,
     );
   }
 

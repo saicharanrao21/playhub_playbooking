@@ -65,6 +65,16 @@ export class SupportController {
     return this.supportService.addMessage(user.userId, 'CUSTOMER', id, body, attachments);
   }
 
+  @Get('support/disputes')
+  @ApiOperation({ summary: 'Customer: List my booking disputes' })
+  async getMyDisputes(
+    @CurrentUser() user: UserIdentity,
+    @Query('skip') skip?: number,
+    @Query('take') take?: number,
+  ) {
+    return this.disputesService.getCustomerDisputes(user.userId, Number(skip || 0), Number(take || 20));
+  }
+
   @Post('bookings/:bookingId/disputes')
   @ApiOperation({ summary: 'Customer: Open formal dispute for a booking' })
   async createDispute(

@@ -11,6 +11,14 @@ class PartnerRepository {
   final PlayHubApiClient _client;
   PartnerRepository(this._client);
 
+  List<Map<String, dynamic>> _extractList(dynamic res) {
+    if (res is List) return res.whereType<Map<String, dynamic>>().toList();
+    if (res is Map && res['items'] is List) {
+      return (res['items'] as List).whereType<Map<String, dynamic>>().toList();
+    }
+    return const [];
+  }
+
   Future<Map<String, dynamic>> onboardPartner({
     required String organizationName,
     required String displayName,
@@ -48,12 +56,7 @@ class PartnerRepository {
   }
 
   Future<List<Map<String, dynamic>>> getBusinesses(String orgId) async {
-    final res = await _client.get(ApiEndpoints.partnerBusinesses(orgId));
-    if (res is List) return res.whereType<Map<String, dynamic>>().toList();
-    if (res is Map && res['items'] is List) {
-      return (res['items'] as List).whereType<Map<String, dynamic>>().toList();
-    }
-    return const [];
+    return _extractList(await _client.get(ApiEndpoints.partnerBusinesses(orgId)));
   }
 
   Future<Map<String, dynamic>> createBusiness(String orgId, String legalName, String displayName) async {
@@ -207,31 +210,23 @@ class PartnerRepository {
   }
 
   Future<List<Map<String, dynamic>>> getLedger(String orgId) async {
-    final res = await _client.get(ApiEndpoints.partnerFinanceLedger(orgId)) as Map<String, dynamic>;
-    return ((res['items'] as List?) ?? const []).whereType<Map<String, dynamic>>().toList();
+    return _extractList(await _client.get(ApiEndpoints.partnerFinanceLedger(orgId)));
   }
 
   Future<List<Map<String, dynamic>>> getPayouts(String orgId) async {
-    final res = await _client.get(ApiEndpoints.partnerFinancePayouts(orgId)) as Map<String, dynamic>;
-    return ((res['items'] as List?) ?? const []).whereType<Map<String, dynamic>>().toList();
+    return _extractList(await _client.get(ApiEndpoints.partnerFinancePayouts(orgId)));
   }
 
   Future<void> requestPayout(String orgId, double amount) async {
-    await _client.post(ApiEndpoints.partnerFinancePayouts(orgId), data: {'amount': amount});
+    await _client.post(ApiEndpoints.partnerFinancePayoutRequest(orgId), data: {'amount': amount});
   }
 
   Future<List<Map<String, dynamic>>> getSettlements(String orgId) async {
-    final res = await _client.get(ApiEndpoints.partnerFinanceSettlements(orgId)) as Map<String, dynamic>;
-    return ((res['items'] as List?) ?? const []).whereType<Map<String, dynamic>>().toList();
+    return _extractList(await _client.get(ApiEndpoints.partnerFinanceSettlements(orgId)));
   }
 
   Future<List<Map<String, dynamic>>> getCoupons(String orgId) async {
-    final res = await _client.get(ApiEndpoints.partnerCoupons(orgId));
-    if (res is List) return res.whereType<Map<String, dynamic>>().toList();
-    if (res is Map && res['items'] is List) {
-      return (res['items'] as List).whereType<Map<String, dynamic>>().toList();
-    }
-    return const [];
+    return _extractList(await _client.get(ApiEndpoints.partnerCoupons(orgId)));
   }
 
   Future<void> createCoupon(String orgId, {required String code, required String description, required double value}) async {
@@ -249,8 +244,7 @@ class PartnerRepository {
   }
 
   Future<List<Map<String, dynamic>>> getMembers(String orgId) async {
-    final res = await _client.get(ApiEndpoints.orgMembers(orgId));
-    return res is List ? res.whereType<Map<String, dynamic>>().toList() : const [];
+    return _extractList(await _client.get(ApiEndpoints.orgMembers(orgId)));
   }
 
   Future<void> inviteMember(String orgId, String email, String roleName) async {
@@ -273,8 +267,7 @@ class PartnerRepository {
   }
 
   Future<List<Map<String, dynamic>>> getDisputes(String orgId) async {
-    final res = await _client.get(ApiEndpoints.partnerDisputes(orgId)) as Map<String, dynamic>;
-    return ((res['items'] as List?) ?? const []).whereType<Map<String, dynamic>>().toList();
+    return _extractList(await _client.get(ApiEndpoints.partnerDisputes(orgId)));
   }
 
   Future<List<AppNotificationModel>> getNotifications(String orgId) async {

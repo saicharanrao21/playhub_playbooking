@@ -14,5 +14,5 @@ abstract final class CustomerEnvConfig {
     return '${uri.scheme}://${uri.authority}';
   }
 
-  static bool get allowTestGateway => appEnv != 'production';
+  static bool get allowTestGateway => appEnv == 'local';
 }

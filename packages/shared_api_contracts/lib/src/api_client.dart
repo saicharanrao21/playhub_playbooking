@@ -211,15 +211,17 @@ class PlayHubApiClient {
         e.type == DioExceptionType.receiveTimeout) {
       msg = 'Server wake-up timed out. Please retry in a few seconds.';
     } else if (body is Map<String, dynamic>) {
-      final rawMsg = body['message'];
+      final errObj = body['error'];
+      final rawMsg =
+          body['message'] ?? (errObj is Map<String, dynamic> ? errObj['message'] : null);
       if (rawMsg is List) {
         msg = rawMsg.join(', ');
       } else if (rawMsg != null) {
         msg = rawMsg.toString();
-      } else if (body['error'] != null) {
-        msg = body['error'].toString();
+      } else if (errObj != null) {
+        msg = errObj.toString();
       }
-      errCode = body['code']?.toString();
+      errCode = (errObj is Map<String, dynamic> ? errObj['code'] : body['code'])?.toString();
     } else if (e.message != null) {
       msg = e.message!;
     }

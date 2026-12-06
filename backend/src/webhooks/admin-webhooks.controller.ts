@@ -12,7 +12,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PlatformAdminGuard } from '../common/guards/platform-admin.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { UserIdentity } from '../common/interfaces/user-identity.interface';
-import { PaginationDto } from '../common/dto/pagination.dto';
+import { AdminWebhooksQueryDto } from '../common/dto/paginated-filter.dto';
 
 @ApiTags('admin-webhooks')
 @Controller('admin/webhooks')
@@ -23,20 +23,14 @@ export class AdminWebhooksController {
 
   @Get()
   @ApiOperation({ summary: 'List platform-wide payment webhook logs' })
-  getWebhookLogs(
-    @Query() pagination: PaginationDto,
-    @Query('provider') provider?: string,
-    @Query('status') status?: string,
-    @Query('paymentId') paymentId?: string,
-    @Query('organizationId') organizationId?: string,
-  ) {
+  getWebhookLogs(@Query() query: AdminWebhooksQueryDto) {
     return this.webhooksService.getWebhookLogs({
-      provider,
-      status,
-      paymentId,
-      organizationId,
-      skip: pagination.skip,
-      take: pagination.limit,
+      provider: query.provider,
+      status: query.status,
+      paymentId: query.paymentId,
+      organizationId: query.organizationId,
+      skip: query.skip,
+      take: query.limit,
     });
   }
 

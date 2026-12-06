@@ -52,12 +52,13 @@ abstract final class ApiEndpoints {
   static const String loyaltyAccount = '/loyalty/account';
   static const String loyaltyTransactions = '/loyalty/transactions';
   static const String referralCode = '/loyalty/referral-code';
-  static const String applyReferral = '/loyalty/referral-apply';
+  static const String applyReferral = '/loyalty/referrals/apply';
   static const String membershipPlans = '/memberships/plans';
-  static const String myMembership = '/memberships/my';
+  static const String myMembership = '/memberships/my-membership';
   static const String purchaseMembership = '/memberships/purchase';
   static const String supportTickets = '/support/tickets';
   static const String disputes = '/support/disputes';
+  static String bookingDisputes(String bookingId) => '/bookings/$bookingId/disputes';
   static const String communicationDevices = '/communication/devices';
   static const String communicationPreferences = '/communication/preferences';
   static String matchChatMessages(String matchId) => '/matches/$matchId/chat/messages';
@@ -89,11 +90,12 @@ abstract final class ApiEndpoints {
   static String partnerBookingComplete(String orgId, String id) => '/organizations/$orgId/bookings/$id/complete';
   static String partnerBookingNoShow(String orgId, String id) => '/organizations/$orgId/bookings/$id/no-show';
   static String partnerFinanceSummary(String orgId) => '/organizations/$orgId/finance/summary';
-  static String partnerFinanceLedger(String orgId) => '/organizations/$orgId/finance/ledger';
+  static String partnerFinanceLedger(String orgId) => '/organizations/$orgId/finance/transactions';
   static String partnerFinancePayouts(String orgId) => '/organizations/$orgId/finance/payouts';
+  static String partnerFinancePayoutRequest(String orgId) => '/organizations/$orgId/finance/payouts/request';
   static String partnerFinanceSettlements(String orgId) => '/organizations/$orgId/finance/settlements';
   static String partnerCoupons(String orgId) => '/organizations/$orgId/coupons';
   static String partnerDisputes(String orgId) => '/organizations/$orgId/disputes';
-  static String partnerAnalyticsOverview(String orgId) => '/organizations/$orgId/analytics/overview';
-  static String partnerReportsCsv(String orgId) => '/organizations/$orgId/analytics/reports/csv';
+  static String partnerAnalyticsOverview(String orgId) => '/organizations/$orgId/analytics/dashboard';
+  static String partnerReportsCsv(String orgId) => '/organizations/$orgId/analytics/exports/csv';
 }
