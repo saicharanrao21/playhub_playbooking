@@ -13,13 +13,12 @@ import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { ChatService } from './chat.service';
 import { AuthenticatedSocket, ChatMessageType } from './chat.types';
+import { isCorsOriginAllowed } from '../common/utils/cors.util';
 
 @WebSocketGateway({
   cors: {
     origin: (origin: string, callback: Function) => {
-      const isProduction = process.env.NODE_ENV === 'production';
-      const allowedOrigins = process.env.CORS_ORIGINS?.split(',').map((o) => o.trim()) || [];
-      if (!origin || allowedOrigins.includes(origin) || !isProduction) {
+      if (isCorsOriginAllowed(origin, process.env.CORS_ORIGINS, process.env.NODE_ENV)) {
         callback(null, true);
       } else {
         callback(new Error('Not allowed by WebSocket CORS policy'));

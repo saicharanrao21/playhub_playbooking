@@ -7,6 +7,7 @@ import { AppModule } from './app.module';
 import { ApiExceptionFilter } from './common/filters/api-exception.filter';
 import { AuditInterceptor } from './common/interceptors/audit.interceptor';
 import { PrismaService } from './prisma/prisma.service';
+import { isCorsOriginAllowed } from './common/utils/cors.util';
 
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
@@ -26,14 +27,14 @@ async function bootstrap() {
     }),
   );
 
-  const allowedOrigins = configService.get<string>('CORS_ORIGINS')?.split(',').map(o => o.trim()) || [];
+  const rawCorsOrigins = configService.get<string>('CORS_ORIGINS');
+  const nodeEnv = configService.get<string>('NODE_ENV');
   app.enableCors({
     origin: (origin, callback) => {
-      // In production, reject request if Origin header is present but not explicitly allowed
-      if (!origin || allowedOrigins.includes(origin) || configService.get('NODE_ENV') !== 'production') {
+      if (isCorsOriginAllowed(origin, rawCorsOrigins, nodeEnv)) {
         callback(null, true);
       } else {
-        callback(new Error('Not allowed by production CORS policy'));
+        callback(null, false);
       }
     },
     credentials: true,
