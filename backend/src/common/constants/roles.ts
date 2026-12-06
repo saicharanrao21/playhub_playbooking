@@ -207,16 +207,49 @@ export function resolveCanonicalRolePermissions(roleName: string): string[] {
   return RolePermissionsMap[canonicalKey] || [];
 }
 
+export type RoleWithPermissionsLike = {
+  name: string;
+  permissions?: Array<{ action: string; resource: string }>;
+};
+
+/** Extract role names and permissions from membership roles with canonical fallback for unlinked legacy DB roles. */
+export function extractMembershipRoleClaims(
+  roleList: RoleWithPermissionsLike[] | undefined,
+  roles: Set<string>,
+  permissions: Set<string>,
+  allowPlatformAdminEscalation = false,
+): boolean {
+  let escalatedToPlatformAdmin = false;
+
+  for (const role of roleList || []) {
+    roles.add(role.name);
+    if (allowPlatformAdminEscalation && PLATFORM_ADMIN_ROLES.includes(role.name)) {
+      escalatedToPlatformAdmin = true;
+      permissions.add('*');
+    }
+
+    const dbPerms = role.permissions || [];
+    if (dbPerms.length > 0) {
+      for (const p of dbPerms) {
+        permissions.add(`${p.action}:${p.resource}`);
+      }
+    } else {
+      for (const perm of resolveCanonicalRolePermissions(role.name)) {
+        permissions.add(perm);
+      }
+    }
+  }
+
+  return escalatedToPlatformAdmin;
+}
+
 /** Populate JWT/request role and permission sets, falling back to canonical mappings when DB role rows have empty permissions. */
 export function collectUserRoleClaims(
   dbUser: {
     isPlatformAdmin?: boolean | null;
     platformRole?: string | null;
     memberships?: Array<{
-      roles?: Array<{
-        name: string;
-        permissions?: Array<{ action: string; resource: string }>;
-      }>;
+      roles?: RoleWithPermissionsLike[];
     }>;
   } | null,
   roles: Set<string>,
@@ -238,23 +271,8 @@ export function collectUserRoleClaims(
   }
 
   for (const membership of dbUser?.memberships || []) {
-    for (const role of membership.roles || []) {
-      roles.add(role.name);
-      if (PLATFORM_ADMIN_ROLES.includes(role.name)) {
-        isPlatformAdmin = true;
-        permissions.add('*');
-      }
-
-      const dbPerms = role.permissions || [];
-      if (dbPerms.length > 0) {
-        for (const p of dbPerms) {
-          permissions.add(`${p.action}:${p.resource}`);
-        }
-      } else {
-        for (const perm of resolveCanonicalRolePermissions(role.name)) {
-          permissions.add(perm);
-        }
-      }
+    if (extractMembershipRoleClaims(membership.roles, roles, permissions, true)) {
+      isPlatformAdmin = true;
     }
   }
 

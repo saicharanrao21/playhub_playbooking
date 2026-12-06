@@ -1,5 +1,6 @@
 import { Injectable, CanActivate, ExecutionContext, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { OrganizationsService } from '../../organizations/organizations.service';
+import { extractMembershipRoleClaims } from '../constants/roles';
 
 @Injectable()
 export class OrganizationGuard implements CanActivate {
@@ -33,22 +34,17 @@ export class OrganizationGuard implements CanActivate {
       throw new ForbiddenException('Organization membership is not active');
     }
 
-    // Extract all permissions from all roles
-    const roles = membership.roles.map(r => r.name);
+    // Extract org-scoped roles & permissions using canonical fallback when legacy DB roles lack permission rows
+    const roles = new Set<string>();
     const permissions = new Set<string>();
-
-    membership.roles.forEach(role => {
-      role.permissions.forEach(permission => {
-        permissions.add(`${permission.action}:${permission.resource}`);
-      });
-    });
+    extractMembershipRoleClaims(membership.roles, roles, permissions, false);
 
     // Enforce the verified identity on the request
     request.organizationId = organizationId;
     request.membershipId = membership.id;
     request.user.organizationId = organizationId;
     request.user.membershipId = membership.id;
-    request.user.roles = roles;
+    request.user.roles = Array.from(roles);
     request.user.permissions = Array.from(permissions);
 
     return true;

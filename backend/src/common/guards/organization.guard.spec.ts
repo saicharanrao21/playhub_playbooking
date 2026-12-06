@@ -47,6 +47,30 @@ describe('OrganizationGuard', () => {
     expect(req.user.permissions).toContain('read:venue');
   });
 
+  it('should hydrate canonical partner permissions when legacy DB membership role has empty permissions', async () => {
+    const user = { userId: 'u2' };
+    const orgId = 'o2';
+    mockOrganizationsService.getMembership.mockResolvedValue({
+      id: 'm2',
+      roles: [{ name: 'BUSINESS_OWNER', permissions: [] }],
+    });
+
+    const context = createMockContext({
+      user,
+      headers: { 'x-organization-id': orgId },
+      params: {},
+    });
+
+    const result = await guard.canActivate(context);
+    expect(result).toBe(true);
+
+    const req = context.switchToHttp().getRequest();
+    expect(req.user.roles).toEqual(['BUSINESS_OWNER']);
+    expect(req.user.permissions).toContain('manage:staff');
+    expect(req.user.permissions).toContain('read:booking');
+    expect(req.user.permissions).toContain('read:payout');
+  });
+
   function createMockContext(reqData: any): ExecutionContext {
     return {
       switchToHttp: () => ({
