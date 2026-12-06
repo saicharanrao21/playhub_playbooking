@@ -125,12 +125,19 @@ export function DashboardOverviewPage() {
         apiRequest('/admin/dashboard/stats'),
         apiRequest('/admin/finance/overview').catch(() => null),
         apiRequest('/admin/system/health').catch(() => null),
-        apiRequest('/admin/analytics/revenue?preset=LAST_30_DAYS').catch(() => ({ trends: [] })),
+        apiRequest('/admin/analytics/overview?preset=LAST_30_DAYS').catch(() => ({ trends: [] })),
       ]);
       setStats(s);
       setFinance(f);
       setHealth(h);
-      setTrends(Array.isArray(r?.trends) ? r.trends : Array.isArray(r?.items) ? r.items : []);
+      const ov = r?.overview;
+      const fallbackTrends = ov
+        ? [
+            { date: 'Gross Volume', revenue: Number(ov.grossPaymentVolume || 0) },
+            { date: 'Est. Commission', revenue: Number(ov.estimatedPlatformCommission || 0) },
+          ]
+        : [];
+      setTrends(Array.isArray(r?.trends) ? r.trends : Array.isArray(r?.items) ? r.items : fallbackTrends);
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -169,9 +176,9 @@ export function DashboardOverviewPage() {
           icon={<Building2 className="h-5 w-5" />}
         />
         <KpiCard
-          label="Total Bookings"
-          value={stats?.totalBookings ?? 0}
-          hint={`Businesses registered: ${stats?.totalBusinesses ?? 0}`}
+          label="Active Bookings"
+          value={stats?.activeBookings ?? stats?.totalBookings ?? 0}
+          hint={`Pending onboarding: ${stats?.pendingBusinesses ?? stats?.totalBusinesses ?? 0}`}
           icon={<CalendarCheck className="h-5 w-5" />}
         />
         <KpiCard
@@ -252,14 +259,19 @@ export function AnalyticsReportsPage() {
     load();
   }, []);
 
-  const triggerPdfExport = async () => {
+  const ov = overview?.overview ?? overview ?? {};
+  const triggerCsvExport = async () => {
     setToast(null);
     try {
-      const res = await apiRequest('/admin/analytics/reports/pdf', {
+      const res = await apiRequest('/admin/analytics/exports/csv', {
         method: 'POST',
-        body: JSON.stringify({ reportType: 'BOOKINGS', format: 'PDF', preset: 'LAST_30_DAYS' }),
+        body: JSON.stringify({ preset: 'LAST_30_DAYS' }),
       });
-      setToast(`PDF report job queued cleanly (${res.reportJobId || 'ready'}).`);
+      setToast(
+        typeof res === 'string'
+          ? 'CSV analytics report generated cleanly.'
+          : `Report job ready (${res?.reportJobId || 'completed'}).`,
+      );
     } catch (e: any) {
       setError(e.message);
     }
@@ -268,9 +280,9 @@ export function AnalyticsReportsPage() {
   if (loading) return <LoadingPanel />;
 
   const chartData = [
-    { name: 'Bookings', count: Number(overview?.totalBookings || 0) },
-    { name: 'Confirmed', count: Number(overview?.confirmedBookings || 0) },
-    { name: 'Cancelled', count: Number(overview?.cancelledBookings || 0) },
+    { name: 'Bookings', count: Number(ov?.totalBookings || 0) },
+    { name: 'Venues', count: Number(ov?.totalVenues || 0) },
+    { name: 'Customers', count: Number(ov?.totalCustomers || 0) },
   ];
 
   return (
@@ -281,11 +293,11 @@ export function AnalyticsReportsPage() {
         onRefresh={load}
         action={
           <button
-            onClick={triggerPdfExport}
+            onClick={triggerCsvExport}
             className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-emerald-400"
           >
             <Download className="h-4 w-4" />
-            Export PDF Report
+            Export CSV Report
           </button>
         }
       />
@@ -293,9 +305,9 @@ export function AnalyticsReportsPage() {
       <SuccessToast message={toast} />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <KpiCard label="Gross Revenue" value={formatInr(overview?.grossRevenue || 0)} icon={<BarChart3 className="h-5 w-5" />} />
-        <KpiCard label="Total Bookings" value={overview?.totalBookings ?? 0} icon={<CalendarCheck className="h-5 w-5" />} />
-        <KpiCard label="Avg Order Value" value={formatInr(overview?.averageOrderValue || 0)} icon={<Activity className="h-5 w-5" />} />
+        <KpiCard label="Gross Revenue" value={formatInr(ov?.grossPaymentVolume ?? ov?.grossRevenue ?? 0)} icon={<BarChart3 className="h-5 w-5" />} />
+        <KpiCard label="Total Bookings" value={ov?.totalBookings ?? 0} icon={<CalendarCheck className="h-5 w-5" />} />
+        <KpiCard label="Est. Platform Commission" value={formatInr(ov?.estimatedPlatformCommission ?? ov?.averageOrderValue ?? 0)} icon={<Activity className="h-5 w-5" />} />
       </div>
 
       <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900/70">
