@@ -1,0 +1,14 @@
+name: shared_utilities
+description: Date/time formatting, INR currency formatting, safe numeric parsing, and string utilities.
+version: 1.0.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.12.1
+
+dependencies:
+  intl: ^0.19.0
+
+dev_dependencies:
+  flutter_lints: ^6.0.0

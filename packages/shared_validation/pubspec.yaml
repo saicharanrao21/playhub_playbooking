@@ -1,0 +1,11 @@
+name: shared_validation
+description: Reusable form, input, email, phone, password, and financial validators for PlayHub apps.
+version: 1.0.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.12.1
+
+dev_dependencies:
+  flutter_lints: ^6.0.0

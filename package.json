@@ -1,0 +1,17 @@
+{
+  "name": "playhub-monorepo",
+  "version": "2.0.0",
+  "private": true,
+  "workspaces": [
+    "backend",
+    "apps/admin",
+    "packages/shared_api_contracts"
+  ],
+  "scripts": {
+    "dev:backend": "npm --workspace=backend run start:dev",
+    "dev:admin": "npm --workspace=apps/admin run dev",
+    "build:backend": "npm --workspace=backend run build",
+    "build:admin": "npm --workspace=apps/admin run build",
+    "test:backend": "npm --workspace=backend test"
+  }
+}

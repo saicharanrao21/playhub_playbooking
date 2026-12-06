@@ -1,0 +1,15 @@
+name: shared_models
+description: Strongly typed domain models shared across Customer and Partner Flutter apps.
+version: 1.0.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.12.1
+
+dependencies:
+  shared_utilities:
+    path: ../shared_utilities
+
+dev_dependencies:
+  flutter_lints: ^6.0.0

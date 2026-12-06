@@ -1,0 +1,17 @@
+name: shared_ui
+description: Reusable enterprise Sport-Tech Flutter UI primitives, cards, state widgets, and badges.
+version: 1.0.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.12.1
+
+dependencies:
+  flutter:
+    sdk: flutter
+  shared_design_tokens:
+    path: ../shared_design_tokens
+
+dev_dependencies:
+  flutter_lints: ^6.0.0

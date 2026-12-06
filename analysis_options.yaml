@@ -9,6 +9,16 @@
 # packages, and plugins designed to encourage good coding practices.
 analyzer:
   exclude:
+    - "**/build/**"
+    - "**/.dart_tool/**"
+    - "node_modules/**"
+    - "backend/node_modules/**"
+    - "apps/admin/node_modules/**"
+    - "apps/*/android/**"
+    - "apps/*/ios/**"
+    - "apps/*/web/**"
+    - "v3/**"
+    - "scratch/**"
     - build/**
     - android/**
     - ios/**
@@ -16,8 +26,6 @@ analyzer:
     - windows/**
     - macos/**
     - linux/**
-    - v3/**
-    - scratch/**
 include: package:flutter_lints/flutter.yaml
 
 linter:

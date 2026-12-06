@@ -1,0 +1,16 @@
+name: shared_design_tokens
+description: PlayHub enterprise design tokens, typography, spacing, radii, color palettes, and Material 3 sport-tech themes.
+version: 1.0.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.12.1
+
+dependencies:
+  flutter:
+    sdk: flutter
+  google_fonts: ^6.2.1
+
+dev_dependencies:
+  flutter_lints: ^6.0.0

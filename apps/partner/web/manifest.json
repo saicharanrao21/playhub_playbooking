@@ -1,0 +1,35 @@
+{
+    "name": "PlayHub Partner Operations Workspace",
+    "short_name": "PlayHub Partner",
+    "start_url": ".",
+    "display": "standalone",
+    "background_color": "#090D16",
+    "theme_color": "#4F46E5",
+    "description": "Venue management, court scheduling, booking approvals, QR check-in, and settlement operations for PlayHub partners.",
+    "orientation": "portrait-primary",
+    "prefer_related_applications": false,
+    "icons": [
+        {
+            "src": "icons/Icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-maskable-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "icons/Icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ]
+}
