@@ -5,6 +5,8 @@ import { PermissionsGuard } from './permissions.guard';
 import { OrganizationsService } from '../../organizations/organizations.service';
 import { ExecutionContext, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { collectUserRoleClaims } from '../constants/roles';
+import { Permissions } from '../constants/permissions';
 
 describe('Security & Multi-Tenant IDOR Protection', () => {
   let orgGuard: OrganizationGuard;
@@ -89,5 +91,41 @@ describe('Security & Multi-Tenant IDOR Protection', () => {
     const ctx = createMockContext(user);
 
     expect(adminGuard.canActivate(ctx)).toBe(true);
+  });
+
+  it('should hydrate canonical partner permissions when legacy DB roles have no linked permissions', () => {
+    const roles = new Set<string>();
+    const permissions = new Set<string>();
+    const isAdmin = collectUserRoleClaims(
+      {
+        isPlatformAdmin: false,
+        memberships: [{ roles: [{ name: 'BUSINESS_OWNER', permissions: [] }] }],
+      },
+      roles,
+      permissions,
+    );
+
+    expect(isAdmin).toBe(false);
+    expect(roles.has('BUSINESS_OWNER')).toBe(true);
+    expect(permissions.has(Permissions.STAFF_MANAGE)).toBe(true);
+    expect(permissions.has(Permissions.BOOKING_READ)).toBe(true);
+    expect(permissions.has(Permissions.PAYOUT_READ)).toBe(true);
+    expect(permissionsGuard.canActivate(createMockContext({ roles: ['BUSINESS_OWNER'], permissions: Array.from(permissions) }))).toBe(true);
+  });
+
+  it('should grant no fallback permissions for unrecognized roles', () => {
+    const roles = new Set<string>();
+    const permissions = new Set<string>();
+    const isAdmin = collectUserRoleClaims(
+      {
+        isPlatformAdmin: false,
+        memberships: [{ roles: [{ name: 'UNKNOWN_EXTERNAL_ROLE', permissions: [] }] }],
+      },
+      roles,
+      permissions,
+    );
+
+    expect(isAdmin).toBe(false);
+    expect(permissions.size).toBe(0);
   });
 });

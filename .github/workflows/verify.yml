@@ -22,6 +22,8 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
       - run: npx prisma validate
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/playhub_ci
       - run: npx prisma generate
       - run: npm run build
       - run: npx jest --forceExit

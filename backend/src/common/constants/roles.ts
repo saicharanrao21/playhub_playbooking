@@ -186,3 +186,77 @@ export const RolePermissionsMap: Record<RoleType, string[]> = {
     Permissions.TOURNAMENT_MANAGE,
   ],
 };
+
+export const PLATFORM_ADMIN_ROLES: readonly string[] = [
+  'PLATFORM_ADMIN',
+  Roles.PLAYHUB_SUPER_ADMIN,
+  Roles.PLAYHUB_ADMIN,
+];
+
+const ROLE_ALIAS_MAP: Record<string, RoleType> = {
+  BUSINESS_OWNER: Roles.PARTNER_OWNER,
+  VENUE_MANAGER: Roles.PARTNER_MANAGER,
+  STAFF: Roles.PARTNER_STAFF,
+  ADMIN: Roles.PLAYHUB_ADMIN,
+  PLATFORM_ADMIN: Roles.PLAYHUB_SUPER_ADMIN,
+};
+
+/** Resolve canonical least-privilege permissions for standard or legacy aliased roles. */
+export function resolveCanonicalRolePermissions(roleName: string): string[] {
+  const canonicalKey = (ROLE_ALIAS_MAP[roleName] || roleName) as RoleType;
+  return RolePermissionsMap[canonicalKey] || [];
+}
+
+/** Populate JWT/request role and permission sets, falling back to canonical mappings when DB role rows have empty permissions. */
+export function collectUserRoleClaims(
+  dbUser: {
+    isPlatformAdmin?: boolean | null;
+    platformRole?: string | null;
+    memberships?: Array<{
+      roles?: Array<{
+        name: string;
+        permissions?: Array<{ action: string; resource: string }>;
+      }>;
+    }>;
+  } | null,
+  roles: Set<string>,
+  permissions: Set<string>,
+): boolean {
+  let isPlatformAdmin = Boolean(dbUser?.isPlatformAdmin);
+
+  if (isPlatformAdmin) {
+    roles.add('PLATFORM_ADMIN');
+    permissions.add('*');
+  }
+
+  if (dbUser?.platformRole) {
+    roles.add(dbUser.platformRole);
+    if (PLATFORM_ADMIN_ROLES.includes(dbUser.platformRole)) {
+      isPlatformAdmin = true;
+      permissions.add('*');
+    }
+  }
+
+  for (const membership of dbUser?.memberships || []) {
+    for (const role of membership.roles || []) {
+      roles.add(role.name);
+      if (PLATFORM_ADMIN_ROLES.includes(role.name)) {
+        isPlatformAdmin = true;
+        permissions.add('*');
+      }
+
+      const dbPerms = role.permissions || [];
+      if (dbPerms.length > 0) {
+        for (const p of dbPerms) {
+          permissions.add(`${p.action}:${p.resource}`);
+        }
+      } else {
+        for (const perm of resolveCanonicalRolePermissions(role.name)) {
+          permissions.add(perm);
+        }
+      }
+    }
+  }
+
+  return isPlatformAdmin;
+}

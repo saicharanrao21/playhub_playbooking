@@ -4,6 +4,7 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AccountStatus } from '@prisma/client';
+import { collectUserRoleClaims, PLATFORM_ADMIN_ROLES } from '../../common/constants/roles';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
@@ -23,9 +24,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     const permissions = new Set<string>(Array.isArray(payload.permissions) ? payload.permissions : []);
     let isPlatformAdmin =
       Boolean(payload.isPlatformAdmin) ||
-      roles.has('PLATFORM_ADMIN') ||
-      roles.has('PLAYHUB_SUPER_ADMIN') ||
-      roles.has('PLAYHUB_ADMIN');
+      PLATFORM_ADMIN_ROLES.some((role) => roles.has(role));
 
     if (this.prisma?.user) {
       const dbUser = await this.prisma.user.findUnique({
@@ -64,40 +63,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         }
       }
 
-      if (dbUser.isPlatformAdmin) {
-        isPlatformAdmin = true;
-        roles.add('PLATFORM_ADMIN');
-        permissions.add('*');
-      }
-
-      if (dbUser.platformRole) {
-        roles.add(dbUser.platformRole);
-        if (
-          ['PLATFORM_ADMIN', 'PLAYHUB_SUPER_ADMIN', 'PLAYHUB_ADMIN'].includes(
-            dbUser.platformRole,
-          )
-        ) {
-          isPlatformAdmin = true;
-          permissions.add('*');
-        }
-      }
-
-      for (const membership of dbUser.memberships || []) {
-        for (const role of membership.roles || []) {
-          roles.add(role.name);
-          if (
-            ['PLATFORM_ADMIN', 'PLAYHUB_SUPER_ADMIN', 'PLAYHUB_ADMIN'].includes(
-              role.name,
-            )
-          ) {
-            isPlatformAdmin = true;
-            permissions.add('*');
-          }
-          for (const perm of role.permissions || []) {
-            permissions.add(`${perm.action}:${perm.resource}`);
-          }
-        }
-      }
+      isPlatformAdmin =
+        collectUserRoleClaims(dbUser, roles, permissions) || isPlatformAdmin;
     }
 
     return {

@@ -7,7 +7,7 @@ import { InviteMemberDto, UpdateMemberRoleDto } from './dto/manage-member.dto';
 import { BookingStatus, BusinessStatus, OrganizationStatus, KYCStatus } from '@prisma/client';
 import { Events } from '../common/constants/events';
 import { SAFE_USER_SELECT } from '../common/constants/safe-selects';
-import { RolePermissionsMap, Roles, RoleType } from '../common/constants/roles';
+import { resolveCanonicalRolePermissions } from '../common/constants/roles';
 
 @Injectable()
 export class OrganizationsService {
@@ -313,15 +313,7 @@ export class OrganizationsService {
   }
 
   private _resolveRolePermissions(roleName: string): string[] {
-    const aliasMap: Record<string, RoleType> = {
-      BUSINESS_OWNER: Roles.PARTNER_OWNER,
-      VENUE_MANAGER: Roles.PARTNER_MANAGER,
-      STAFF: Roles.PARTNER_STAFF,
-      ADMIN: Roles.PLAYHUB_ADMIN,
-      PLATFORM_ADMIN: Roles.PLAYHUB_SUPER_ADMIN,
-    };
-    const key = (aliasMap[roleName] || roleName) as RoleType;
-    return RolePermissionsMap[key] || [];
+    return resolveCanonicalRolePermissions(roleName);
   }
 
   private async _ensureRoleWithPermissions(roleName: string, tx?: any) {

@@ -18,6 +18,7 @@ import { RegisterDto } from './dto/register.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { RequestOtpDto, VerifyOtpDto, ResetPasswordDto } from './dto/otp.dto';
+import { collectUserRoleClaims } from '../common/constants/roles';
 
 @Injectable()
 export class AuthService {
@@ -202,32 +203,7 @@ export class AuthService {
 
     const roles = new Set<string>();
     const permissions = new Set<string>();
-    let isPlatformAdmin = Boolean(dbUser?.isPlatformAdmin);
-
-    if (isPlatformAdmin) {
-      roles.add('PLATFORM_ADMIN');
-      permissions.add('*');
-    }
-    if (dbUser?.platformRole) {
-      roles.add(dbUser.platformRole);
-      if (['PLATFORM_ADMIN', 'PLAYHUB_SUPER_ADMIN', 'PLAYHUB_ADMIN'].includes(dbUser.platformRole)) {
-        isPlatformAdmin = true;
-        permissions.add('*');
-      }
-    }
-
-    for (const membership of dbUser?.memberships || []) {
-      for (const role of membership.roles || []) {
-        roles.add(role.name);
-        if (['PLATFORM_ADMIN', 'PLAYHUB_SUPER_ADMIN', 'PLAYHUB_ADMIN'].includes(role.name)) {
-          isPlatformAdmin = true;
-          permissions.add('*');
-        }
-        for (const p of role.permissions || []) {
-          permissions.add(`${p.action}:${p.resource}`);
-        }
-      }
-    }
+    const isPlatformAdmin = collectUserRoleClaims(dbUser, roles, permissions);
 
     const payload = {
       sub: userId,
