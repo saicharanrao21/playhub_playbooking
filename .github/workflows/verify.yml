@@ -1,56 +1,54 @@
-name: PlayHub Enterprise CI/CD Quality Verification
+name: PlayHub Enterprise Verification CI
 
 on:
   push:
-    branches: [ master ]
+    branches: [master, main]
   pull_request:
-    branches: [ master ]
+    branches: [master, main]
 
 jobs:
-  backend-verification:
-    name: Backend Build, Prisma & Test Suite
+  backend:
+    name: Backend API (Build & Jest Suite)
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: backend
-    env:
-      DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/playhub_ci?schema=public"
-      JWT_ACCESS_SECRET: "ci-test-access-token-secret-min-32-chars"
-      JWT_REFRESH_SECRET: "ci-test-refresh-token-secret-min-32-chars"
-      NODE_ENV: "test"
     steps:
       - uses: actions/checkout@v4
-      - name: Setup Node.js 20 LTS
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: '20'
           cache: 'npm'
-          cache-dependency-path: 'backend/package-lock.json'
-      - name: Install dependencies
-        run: npm ci
-      - name: Validate Prisma Schema
-        run: npx prisma validate
-      - name: Build NestJS Application
-        run: npm run build
-      - name: Run Backend Unit & Integration Tests
-        run: npm test -- --runInBand
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npx prisma validate
+      - run: npx prisma generate
+      - run: npm run build
+      - run: npx jest --forceExit
 
-  flutter-verification:
-    name: Flutter Analyze, Test & Web Build
+  admin-web:
+    name: Admin Enterprise Dashboard (Vitest & Build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/admin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm install
+      - run: npm test
+      - run: npm run build
+
+  flutter-apps:
+    name: Customer & Partner Flutter Apps
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Setup Flutter SDK
-        uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.x'
+          flutter-version: '3.47.0'
           channel: 'stable'
-          cache: true
-      - name: Install Flutter Dependencies
-        run: flutter pub get
-      - name: Run Flutter Static Analysis (0 Issues Gate)
-        run: flutter analyze
-      - name: Run Flutter Test Suite
-        run: flutter test
-      - name: Build Flutter Web Release
-        run: flutter build web --release
+      - run: cd apps/customer && flutter pub get && flutter analyze && flutter test && flutter build web --release --no-wasm-dry-run
+      - run: cd apps/partner && flutter pub get && flutter analyze && flutter test && flutter build web --release --no-wasm-dry-run

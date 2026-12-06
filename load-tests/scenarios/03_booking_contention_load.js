@@ -29,6 +29,7 @@ export default function () {
   const endTime = tomorrow.toISOString();
 
   const payload = JSON.stringify({
+    facilityId: config.facilityId,
     startTime,
     endTime,
     idempotencyKey,

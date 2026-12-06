@@ -1,0 +1,59 @@
+openapi: 3.0.3
+info:
+  title: PlayHub Platform Enterprise API
+  version: 2.0.0
+  description: Shared REST API serving PlayHub Customer, PlayHub Partner, and PlayHub Admin Console.
+servers:
+  - url: https://playhub-backend-staging.onrender.com/api/v1
+    description: Render Staging Environment
+  - url: http://localhost:3000/api/v1
+    description: Local Development Server
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+paths:
+  /health/readiness:
+    get:
+      summary: Service readiness probe (PostgreSQL & Redis)
+      responses:
+        '200':
+          description: Service ready
+  /auth/login:
+    post:
+      summary: Authenticate user and issue access + refresh JWT pair
+      responses:
+        '200':
+          description: Authenticated session created
+  /discovery/venues:
+    get:
+      summary: Discover active sports venues
+      responses:
+        '200':
+          description: Paginated list of venues
+  /bookings:
+    post:
+      summary: Customer create booking with optional promo, loyalty, and wallet checkout
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Booking created cleanly
+  /organizations/{organizationId}/bookings/check-in:
+    post:
+      summary: Partner scan & verify rotating customer QR check-in token
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Player checked in
+  /admin/connectors:
+    get:
+      summary: List all 10 external connector categories and credential health
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Connector statuses

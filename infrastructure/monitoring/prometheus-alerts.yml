@@ -1,0 +1,26 @@
+groups:
+  - name: playhub_backend_slo
+    rules:
+      - alert: PlayHubHighHttp5xxRate
+        expr: sum(rate(http_requests_total{status=~"5.."}[5m])) / sum(rate(http_requests_total[5m])) > 0.02
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "PlayHub API 5xx error rate exceeds 2% over 5 minutes"
+
+      - alert: PlayHubWebhookQueueFailures
+        expr: increase(playhub_webhook_failures_total[15m]) > 5
+        for: 5m
+        labels:
+          severity: high
+        annotations:
+          summary: "Payment webhook processing failures accumulating in DLQ"
+
+      - alert: PlayHubHighBookingLatency
+        expr: histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{route=~".*bookings.*"}[5m])) by (le)) > 1.2
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "P95 booking transaction latency exceeds 1200ms"
